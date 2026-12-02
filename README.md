@@ -29,7 +29,7 @@ pnpm install
 cp .env.example .env
 # In .env: set BETTER_AUTH_SECRET (openssl rand -base64 32) and at least one
 # OAuth provider. Setup links and callback URLs are in .env.example.
-pnpm db:up        # Postgres, Mailpit
+pnpm db:up        # Postgres, pgAdmin, Mailpit
 pnpm dev          # server on :3000, web on :5173 (proxies /api)
 ```
 
@@ -41,6 +41,7 @@ Open http://localhost:5173 and sign in with Google or GitHub. Always use `localh
 | http://localhost:3000/api/health | Health check |
 | http://localhost:3000/api/docs | API docs (Scalar) |
 | http://localhost:8025 | Mailpit (captured emails) |
+| http://localhost:5050 | pgAdmin (server "Tasuki (local)" is pre-registered; DB password `tasuki`) |
 
 ## Scripts
 

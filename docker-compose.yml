@@ -20,6 +20,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # Database UI at http://localhost:5050. Runs in desktop mode (no pgAdmin login)
+  # and comes with the local Postgres server pre-registered; its password is "tasuki".
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   mailpit:
     image: axllent/mailpit:latest
     ports:
@@ -28,3 +46,4 @@ services:
 
 volumes:
   postgres-data:
+  pgadmin-data:
