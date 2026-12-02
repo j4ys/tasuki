@@ -1,0 +1,56 @@
+# Tasuki
+
+A simple, Jira-like task management tool: organizations → boards → tasks, with fine-grained role-based permissions.
+
+See [`docs/plans/v1-implementation-plan.md`](docs/plans/v1-implementation-plan.md) for the full plan.
+
+## Stack
+
+- **Backend:** [Effect](https://effect.website) v4 (`effect/http-api`, `effect/sql` + `@effect/sql-pg`), Node.js 26 (runs TypeScript directly)
+- **Frontend:** React 19, Vite, TanStack Router + Query, Tailwind CSS
+- **Shared contract:** `@tasuki/domain` defines the HTTP API once; the server implements it and the web app derives a typed client from it
+- **Tooling:** pnpm workspaces, TypeScript 7, Biome, Vitest
+
+## Layout
+
+```
+packages/
+  domain/   # API definition, schemas, errors (shared)
+  server/   # Effect HTTP server, migrations
+  web/      # React SPA
+```
+
+## Getting started
+
+Prerequisites: Node.js 26 (`nvm use`), pnpm, Docker.
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm db:up        # Postgres, MinIO, Mailpit
+pnpm dev          # server on :3000, web on :5173 (proxies /api)
+```
+
+Open http://localhost:5173. The home page shows the API and database status.
+
+| URL | What |
+|---|---|
+| http://localhost:5173 | Web app |
+| http://localhost:3000/api/health | Health check |
+| http://localhost:3000/api/docs | API docs (Scalar) |
+| http://localhost:9001 | MinIO console (`tasuki` / `tasuki-secret`) |
+| http://localhost:8025 | Mailpit (captured emails) |
+
+## Scripts
+
+| Command | Does |
+|---|---|
+| `pnpm dev` | Run server and web in watch mode |
+| `pnpm typecheck` | Type-check all packages |
+| `pnpm test` | Run tests |
+| `pnpm lint` / `pnpm format` | Biome check / fix |
+| `pnpm build` | Production build of the web app |
+
+## Migrations
+
+Migrations live in `packages/server/src/migrations/` and run automatically on server start. To add one, create `NNNN_name.ts` exporting an Effect as default and register it in `migrations/index.ts`. Never edit a migration that has already been applied.
