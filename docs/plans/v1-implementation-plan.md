@@ -38,7 +38,7 @@ Tasuki is a simple, Jira-like task management tool. Users belong to **organizati
 | API | `HttpApi` defined in a shared package. The server implements it and the client is derived via `HttpApiClient` |
 | Database | PostgreSQL, accessed with `@effect/sql` + `@effect/sql-pg`, migrations via `@effect/sql` Migrator |
 | Auth | Better Auth (self-hosted, open source), Google + GitHub social providers |
-| Object storage | S3 API: MinIO locally, **Cloudflare R2** in production |
+| Object storage | S3 API: a local S3-compatible server in dev (chosen in Phase 5; MinIO's images were withdrawn in 2026), **Cloudflare R2** in production |
 | Email | `Mailer` service (Resend or SMTP in prod, console logger in dev) |
 | Frontend | React + Vite, TanStack Router, TanStack Query, shadcn/ui + Tailwind, dnd-kit, Tiptap (rich text and mentions) |
 | Testing | `@effect/vitest`, testcontainers (Postgres), Vitest + Testing Library (web), Playwright (E2E) |
@@ -52,7 +52,7 @@ tasuki/
     server/          # Effect backend: layers, repos, services, HttpApi handlers, migrations, Better Auth
     web/             # React SPA
   docs/plans/        # Planning documents
-  docker-compose.yml # Dev: Postgres + MinIO (+ Mailpit)
+  docker-compose.yml # Dev: Postgres + Mailpit (+ local S3 from Phase 5)
   docker-compose.prod.yml
 ```
 
@@ -166,7 +166,7 @@ Add the table `permission_overrides (board_id, user_id, permission, effect: 'all
 Config ─┬─ PgLive (SqlClient) ── Migrator
         ├─ BetterAuth (wraps the betterAuth() instance)
         ├─ Mailer (Resend | Console)
-        └─ ObjectStorage (S3 client → MinIO / R2)
+        └─ ObjectStorage (S3 client → local S3 / R2)
 
 Repos:    OrgRepo, MemberRepo, RoleRepo, InvitationRepo, BoardRepo, StatusRepo,
           TaskRepo, CommentRepo, AttachmentRepo, NotificationRepo, ActivityRepo
@@ -225,7 +225,7 @@ Http:     HttpApiBuilder groups → handlers call services
 ### 7.3 Attachments
 
 1. The client calls `POST /tasks/:id/attachments` with filename, type and size. The server checks `attachment:upload` and the size limit, inserts a `pending` row, and returns a presigned PUT URL (5-minute expiry).
-2. The browser uploads directly to R2/MinIO.
+2. The browser uploads directly to R2 (or the local S3 server in dev).
 3. The client confirms the upload. The server HEADs the object, marks the row `ready`, and logs the activity.
 4. Downloads: the server checks `board:view` and returns a short-lived presigned GET URL with `Content-Disposition`.
 5. A cleanup job deletes `pending` rows and their objects after 24 hours.
@@ -290,7 +290,7 @@ The bucket is private. File bytes never pass through the app server.
 `docker-compose.yml` runs:
 
 - Postgres
-- MinIO (S3)
+- Local S3-compatible server (from Phase 5)
 - Mailpit (catches outgoing email)
 
 ### Production (cost-optimized)
@@ -305,7 +305,7 @@ The bucket is private. File bytes never pass through the app server.
 
 Prices were checked 2026-12-02. Verify them before provisioning.
 
-R2 and MinIO share the S3 API, so only the endpoint and credentials differ between environments. Backblaze B2 is the fallback if storage volume grows very large.
+R2 and the local server share the S3 API, so only the endpoint and credentials differ between environments. Backblaze B2 is the fallback if storage volume grows very large.
 
 ### CI
 
@@ -319,12 +319,12 @@ GitHub Actions:
 
 | # | Phase | Deliverables | Done when |
 |---|---|---|---|
-| 0 | Scaffold | pnpm monorepo, tsconfig refs, lint/format, docker-compose (PG, MinIO, Mailpit), Migrator, shared `HttpApi` with a health endpoint, typed client used by the web app, CI | `pnpm dev` runs everything; web shows the API health check |
+| 0 | Scaffold | pnpm monorepo, tsconfig refs, lint/format, docker-compose (PG, Mailpit), Migrator, shared `HttpApi` with a health endpoint, typed client used by the web app, CI | `pnpm dev` runs everything; web shows the API health check |
 | 1 | Auth | Better Auth with Google + GitHub, `/api/auth/*` mount, `Authentication` middleware with `CurrentUser`, login page, protected routes | A user can sign in or out and `GET /me` works |
 | 2 | Orgs and invitations | Org CRUD, members list, system roles seeded, invitations (create/resend/revoke/accept), Mailer, activity log write path | Invite → accept → member appears; actions logged |
 | 3 | Boards and permissions | Permission catalog, `Authz` with resolver steps, custom roles UI, boards CRUD, board members, visibility, `<Can>` | Table-driven Authz tests pass; private boards hidden |
 | 4 | Tasks | Custom statuses, kanban drag and drop, task CRUD, keys, epics/subtasks, labels, filters | Full board workflow usable |
-| 5 | Collaboration | Comments + mentions, watchers, notifications + bell, attachments (R2/MinIO) | Mention → notification; upload and download work |
+| 5 | Collaboration | Comments + mentions, watchers, notifications + bell, attachments (R2 / local S3), choose and add the local S3 server | Mention → notification; upload and download work |
 | 6 | Admin and polish | Audit log UI, task history, archive/restore, ownership transfer, member removal flow, empty states, E2E tests, production deploy | Deployed to the Droplet; E2E suite green |
 
 ## 11. Testing strategy
