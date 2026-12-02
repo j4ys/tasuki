@@ -1,2 +1,6 @@
 packages:
   - packages/*
+
+# Supply-chain safety: only install package versions that have been public for
+# at least a day. Set explicitly so local installs match CI.
+minimumReleaseAge: 1440
