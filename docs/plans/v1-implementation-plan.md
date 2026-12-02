@@ -66,12 +66,12 @@ All IDs are UUIDv7 (time-ordered) and are exposed as branded Schema types (`User
 
 | Table | Notes |
 |---|---|
-| `user` | id, email, email_verified, name, image |
-| `account` | OAuth provider links (Google/GitHub) |
-| `session` | session tokens (httpOnly cookie) |
-| `verification` | Better Auth internal |
+| `users` | id, email (citext, unique), email_verified, name, image |
+| `accounts` | OAuth provider links (Google/GitHub); tokens encrypted at rest |
+| `sessions` | session tokens (httpOnly cookie), 30-day expiry |
+| `verifications` | Better Auth internal |
 
-Every business table references `user.id`. Better Auth's **organization plugin is not used**. Orgs, roles and authorization are owned by Tasuki.
+Tables are created by our own migration (`0002_auth`) and mapped to snake_case columns in the Better Auth config. Every business table references `users.id`. Better Auth's **organization plugin is not used**. Orgs, roles and authorization are owned by Tasuki.
 
 ### Business tables
 
@@ -210,7 +210,7 @@ Http:     HttpApiBuilder groups → handlers call services
 ### 7.1 Sign-in
 
 1. The web app calls the Better Auth client: `signIn.social({ provider: "google" | "github" })`.
-2. The OAuth callback creates or updates the `user` and `account` rows and sets the session cookie.
+2. The OAuth callback creates or updates the `users` and `accounts` rows and sets the session cookie.
 3. On first sign-in with no orgs, the user goes to "Create organization" or to a pending invite.
 
 ### 7.2 Invitations

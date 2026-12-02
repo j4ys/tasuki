@@ -27,11 +27,13 @@ Prerequisites: Node.js 26 (`nvm use`), pnpm, Docker.
 ```sh
 pnpm install
 cp .env.example .env
+# In .env: set BETTER_AUTH_SECRET (openssl rand -base64 32) and at least one
+# OAuth provider. Setup links and callback URLs are in .env.example.
 pnpm db:up        # Postgres, MinIO, Mailpit
 pnpm dev          # server on :3000, web on :5173 (proxies /api)
 ```
 
-Open http://localhost:5173. The home page shows the API and database status.
+Open http://localhost:5173 and sign in with Google or GitHub. Always use `localhost:5173` (not `:3000`) in the browser, so the OAuth callback URLs and session cookies match.
 
 | URL | What |
 |---|---|

@@ -4,13 +4,20 @@ import { TasukiApi } from "@tasuki/domain/Api"
 import { Config, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
+import { AuthenticationLive, AuthRoutes, BetterAuth, Sessions } from "./Auth.ts"
+import { AuthConfig } from "./AuthConfig.ts"
 import { DatabaseHealth, SqlLive } from "./Database.ts"
+import { MeHandlers } from "./http/Me.ts"
 import { SystemHandlers } from "./http/System.ts"
 
+// BetterAuth is built after SqlLive so migrations (incl. the auth tables) have run.
+const AuthLive = BetterAuth.layer.pipe(Layer.provideMerge(SqlLive))
+
 const ApiRoutes = HttpApiBuilder.layer(TasukiApi, { openapiPath: "/api/openapi.json" }).pipe(
-  Layer.provide(SystemHandlers),
-  Layer.provide(DatabaseHealth.layer),
-  Layer.provide(SqlLive)
+  Layer.provide([SystemHandlers, MeHandlers]),
+  Layer.provide(AuthenticationLive),
+  Layer.provide([Sessions.layer, DatabaseHealth.layer, AuthConfig.layer]),
+  Layer.provide(AuthLive)
 )
 
 const DocsRoute = HttpApiScalar.layer(TasukiApi, { path: "/api/docs" })
@@ -22,8 +29,8 @@ const ServerLive = Layer.unwrap(
   })
 )
 
-const HttpLive = HttpRouter.serve(Layer.mergeAll(ApiRoutes, DocsRoute)).pipe(
-  Layer.provide(ServerLive)
-)
+const HttpLive = HttpRouter.serve(
+  Layer.mergeAll(ApiRoutes, DocsRoute, AuthRoutes.pipe(Layer.provide(AuthLive)))
+).pipe(Layer.provide(ServerLive))
 
 Layer.launch(HttpLive).pipe(NodeRuntime.runMain)
