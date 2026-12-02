@@ -27,19 +27,21 @@ Prerequisites: Node.js 26 (`nvm use`), pnpm, Docker.
 ```sh
 pnpm install
 cp .env.example .env
-pnpm db:up        # Postgres, MinIO, Mailpit
+# In .env: set BETTER_AUTH_SECRET (openssl rand -base64 32) and at least one
+# OAuth provider. Setup links and callback URLs are in .env.example.
+pnpm db:up        # Postgres, pgAdmin, Mailpit
 pnpm dev          # server on :3000, web on :5173 (proxies /api)
 ```
 
-Open http://localhost:5173. The home page shows the API and database status.
+Open http://localhost:5173 and sign in with Google or GitHub. Always use `localhost:5173` (not `:3000`) in the browser, so the OAuth callback URLs and session cookies match.
 
 | URL | What |
 |---|---|
 | http://localhost:5173 | Web app |
 | http://localhost:3000/api/health | Health check |
 | http://localhost:3000/api/docs | API docs (Scalar) |
-| http://localhost:9001 | MinIO console (`tasuki` / `tasuki-secret`) |
 | http://localhost:8025 | Mailpit (captured emails) |
+| http://localhost:5050 | pgAdmin (server "Tasuki (local)" is pre-registered; DB password `tasuki`) |
 
 ## Scripts
 

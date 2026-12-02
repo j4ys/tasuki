@@ -1,5 +1,8 @@
 name: tasuki
 
+# Local S3 storage for attachments is added in Phase 5. MinIO's images were
+# removed from Docker Hub in 2026, so a different S3-compatible server will be used.
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -17,28 +20,23 @@ services:
       timeout: 3s
       retries: 10
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # Database UI at http://localhost:5050. Runs in desktop mode (no pgAdmin login)
+  # and comes with the local Postgres server pre-registered; its password is "tasuki".
+  pgadmin:
+    image: dpage/pgadmin4:latest
     environment:
-      MINIO_ROOT_USER: tasuki
-      MINIO_ROOT_PASSWORD: tasuki-secret
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
     ports:
-      - "9000:9000" # S3 API
-      - "9001:9001" # Web console
+      - "5050:80"
     volumes:
-      - minio-data:/data
-
-  # Creates the attachments bucket once MinIO is up.
-  minio-init:
-    image: minio/mc:latest
+      - pgadmin-data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
     depends_on:
-      - minio
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 tasuki tasuki-secret; do sleep 1; done;
-      mc mb --ignore-existing local/tasuki;
-      "
+      postgres:
+        condition: service_healthy
 
   mailpit:
     image: axllent/mailpit:latest
@@ -48,4 +46,4 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  pgadmin-data:
