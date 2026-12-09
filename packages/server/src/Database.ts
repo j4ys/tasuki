@@ -1,15 +1,30 @@
 import { NodeServices } from "@effect/platform-node"
 import { PgClient, PgMigrator } from "@effect/sql-pg"
 import type { DependencyStatus } from "@tasuki/domain/System"
-import { Config, Context, Duration, Effect, Layer } from "effect"
-import { SqlClient } from "effect/sql"
+import { Config, Context, Duration, Effect, Layer, String as Str } from "effect"
+import { SqlClient, type SqlError } from "effect/sql"
 import { migrations } from "./migrations/index.ts"
+
+/**
+ * Postgres connection options shared by the app and tests. Columns are
+ * snake_case in SQL and camelCase in results (`created_at` → `createdAt`).
+ */
+export const pgOptions = {
+  transformResultNames: Str.snakeToCamel,
+  transformQueryNames: Str.camelToSnake
+} as const
 
 /** Postgres connection pool, configured from `DATABASE_URL`. */
 export const PgLive = PgClient.layerConfig({
   url: Config.Redacted("DATABASE_URL"),
-  applicationName: Config.succeed("tasuki-server")
+  applicationName: Config.succeed("tasuki-server"),
+  transformResultNames: Config.succeed(pgOptions.transformResultNames),
+  transformQueryNames: Config.succeed(pgOptions.transformQueryNames)
 })
+
+/** True if the statement failed on a unique constraint (Postgres code 23505). */
+export const isUniqueViolation = (error: SqlError.SqlError): boolean =>
+  error.cause._tag === "UniqueViolation"
 
 /** Runs pending migrations on startup, before anything else uses the database. */
 export const MigratorLive = PgMigrator.layer({

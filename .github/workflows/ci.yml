@@ -8,6 +8,23 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      # Integration tests create (and drop) their own databases on this server.
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: tasuki
+          POSTGRES_PASSWORD: tasuki
+          POSTGRES_DB: tasuki
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tasuki -d tasuki"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://tasuki:tasuki@localhost:5432/tasuki
     steps:
       # This repository uses SHA-256 object IDs, which actions/checkout can't fetch
       # (it initialises a SHA-1 repo). Check out manually with a matching format.
