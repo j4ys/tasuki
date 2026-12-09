@@ -4,15 +4,16 @@ import { Context, Effect, Layer, Option, Ref } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { SqlClient } from "effect/sql"
-import { AuthenticationLive, Sessions } from "../../src/Auth.ts"
+import { AuthenticationLive, BetterAuth, Sessions } from "../../src/Auth.ts"
 import { AuthConfig } from "../../src/AuthConfig.ts"
 import { DatabaseHealth } from "../../src/Database.ts"
 import { MeHandlers } from "../../src/http/Me.ts"
 import { OrgHandlers } from "../../src/http/Orgs.ts"
 import { SystemHandlers } from "../../src/http/System.ts"
+import { Accounts } from "../../src/services/Accounts.ts"
 import { ServicesLive } from "../../src/services/index.ts"
 import { Mailer, TestMailbox } from "../../src/services/Mailer.ts"
-import { TestDatabase } from "./TestDatabase.ts"
+import { TestDatabase, TestDatabaseUrl } from "./TestDatabase.ts"
 
 /** Who the test client is signed in as; switch with `signInAs`. */
 export class TestSession extends Context.Service<TestSession, Ref.Ref<Option.Option<User>>>()(
@@ -29,17 +30,27 @@ const SessionsFromTestSession = Layer.effect(
   })
 )
 
+const AuthConfigTest = Layer.unwrap(
+  Effect.gen(function* () {
+    const url = yield* TestDatabaseUrl
+    return AuthConfig.layerTest([], url)
+  })
+)
+
 /**
- * The full API (real services, real Postgres, recorded emails) behind an
- * in-memory HTTP client. Session lookup is the only stubbed piece.
+ * The full API (real services, real Better Auth, real Postgres, recorded
+ * emails) behind an in-memory HTTP client. Session lookup is the only stubbed
+ * piece: tests pick the signed-in user with `signInAs`.
  */
 export const TestApp = Layer.mergeAll(SystemHandlers, MeHandlers, ...OrgHandlers).pipe(
   Layer.provideMerge(AuthenticationLive),
   Layer.provide(SessionsFromTestSession),
   Layer.provide(ServicesLive),
+  Layer.provideMerge(Accounts.layer),
+  Layer.provideMerge(BetterAuth.layer),
   Layer.provide(Mailer.layerTest),
   Layer.provideMerge(Layer.mergeAll(TestSession.layer, TestMailbox.layer)),
-  Layer.provide([DatabaseHealth.layerStub("up"), AuthConfig.layerTest()]),
+  Layer.provideMerge(Layer.mergeAll(DatabaseHealth.layerStub("up"), AuthConfigTest)),
   Layer.provideMerge(TestDatabase),
   Layer.merge(HttpServer.layerServices)
 )
@@ -51,7 +62,7 @@ export const makeClient = HttpApiTest.groups(TasukiApi, [
   "members",
   "roles",
   "invitations",
-  "invitationPreview"
+  "publicInvitations"
 ])
 
 export const signInAs = (user: User | null) =>

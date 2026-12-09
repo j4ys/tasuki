@@ -33,7 +33,7 @@ pnpm db:up        # Postgres, pgAdmin, Mailpit
 pnpm dev          # server on :3000, web on :5173 (proxies /api)
 ```
 
-Open http://localhost:5173 and sign in with Google or GitHub. Always use `localhost:5173` (not `:3000`) in the browser, so the OAuth callback URLs and session cookies match.
+Open http://localhost:5173 and sign in with Google or GitHub. Password accounts (sign in with username or email) can only be created from an invitation link, so the very first account has to use Google or GitHub. Always use `localhost:5173` (not `:3000`) in the browser, so the OAuth callback URLs and session cookies match.
 
 | URL | What |
 |---|---|

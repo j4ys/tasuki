@@ -11,7 +11,7 @@ Tasuki is a simple, Jira-like task management tool. Users belong to **organizati
 - Organizations, with members invited by email
 - Boards inside an organization, with per-board membership
 - Fine-grained permissions: built-in roles plus **custom roles** (org-scoped and board-scoped)
-- Sign-in with **Google / GitHub OAuth** via self-hosted **Better Auth**
+- Sign-in with **Google / GitHub OAuth** or a **username/email + password** via self-hosted **Better Auth**. Password accounts are only created from an invitation link
 - Kanban boards with **custom statuses per board**
 - Tasks with title, description, status, assignee, priority, due date, labels
 - **Epics → tasks → subtasks** hierarchy
@@ -66,8 +66,8 @@ All IDs are UUIDv7 (time-ordered) and are exposed as branded Schema types (`User
 
 | Table | Notes |
 |---|---|
-| `users` | id, email (citext, unique), email_verified, name, image |
-| `accounts` | OAuth provider links (Google/GitHub); tokens encrypted at rest |
+| `users` | id, email (citext, unique), email_verified, name, image, username (citext, unique, password accounts only), display_username |
+| `accounts` | OAuth provider links (Google/GitHub; tokens encrypted at rest) and password credentials (`provider_id = 'credential'`, scrypt hash) |
 | `sessions` | session tokens (httpOnly cookie), 30-day expiry |
 | `verifications` | Better Auth internal |
 
@@ -213,11 +213,13 @@ Http:     HttpApiBuilder groups → handlers call services
 2. The OAuth callback creates or updates the `users` and `accounts` rows and sets the session cookie.
 3. On first sign-in with no orgs, the user goes to "Create organization" or to a pending invite.
 
+Password sign-in accepts a username or an email. Forgotten passwords are reset through an emailed link (1-hour expiry); resetting signs out every session.
+
 ### 7.2 Invitations
 
 1. An admin with `org:invite` submits an email, an org role, and optionally boards with a board role for each.
 2. The server generates a random token and stores only its SHA-256 hash. The invite expires in 7 days, and the server emails the link `/invite/:token`.
-3. The invitee opens the link and sees the org name and inviter, then signs in with OAuth if needed.
+3. The invitee opens the link and sees the org name and inviter, then signs in (OAuth or password) if needed. Without an account they can create a password account right there (`POST /invitations/:token/sign-up`): it uses the invited email, which counts as verified because the token only reaches that inbox. Open password sign-up (`/api/auth/sign-up/email`) is blocked.
 4. Accepting requires the session user's **verified email to match** the invitation email. Otherwise it fails with `InvitationEmailMismatch`.
 5. In one transaction: create `org_members` and `board_members` rows, mark the invite accepted, and log the activity.
 6. Admins can resend (which rotates the token) or revoke pending invites.

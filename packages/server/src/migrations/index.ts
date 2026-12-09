@@ -1,11 +1,13 @@
 import m0001 from "./0001_extensions.ts"
 import m0002 from "./0002_auth.ts"
 import m0003 from "./0003_orgs.ts"
+import m0004 from "./0004_usernames.ts"
 
 // Keys are `<id>_<name>`; migrations run once, in id order. Never edit or
 // reorder an applied migration — add a new one instead.
 export const migrations = {
   "0001_extensions": m0001,
   "0002_auth": m0002,
-  "0003_orgs": m0003
+  "0003_orgs": m0003,
+  "0004_usernames": m0004
 }

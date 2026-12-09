@@ -36,3 +36,20 @@ export class Authentication extends HttpApiMiddleware.Service<
 >()("tasuki/domain/Authentication", {
   error: Unauthorized
 }) {}
+
+export const PasswordMinLength = 10
+export const PasswordMaxLength = 128
+
+export const Password = Schema.String.check(
+  Schema.isBetweenLength(PasswordMinLength, PasswordMaxLength, {
+    message: `Must be ${PasswordMinLength} to ${PasswordMaxLength} characters`
+  })
+)
+
+/** Usernames for password sign-in; matches Better Auth's username plugin rules. */
+export const Username = Schema.String.check(
+  Schema.isPattern(/^[a-zA-Z0-9_.]+$/, {
+    message: "Use letters, numbers, underscores and dots"
+  }),
+  Schema.isBetweenLength(3, 30, { message: "Must be 3 to 30 characters" })
+)

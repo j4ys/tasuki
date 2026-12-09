@@ -60,13 +60,14 @@ export const InvitationsHandlers = HttpApiBuilder.group(
   })
 )
 
-export const InvitationPreviewHandlers = HttpApiBuilder.group(
+export const PublicInvitationsHandlers = HttpApiBuilder.group(
   TasukiApi,
-  "invitationPreview",
+  "publicInvitations",
   Effect.fn(function* (handlers) {
     const invitations = yield* Invitations
     return handlers.handleAll({
-      get: ({ params }) => invitations.preview(params.token)
+      preview: ({ params }) => invitations.preview(params.token),
+      signUp: ({ params, payload }) => invitations.signUp(params.token, payload)
     })
   })
 )
@@ -77,5 +78,5 @@ export const OrgHandlers = [
   MembersHandlers,
   RolesHandlers,
   InvitationsHandlers,
-  InvitationPreviewHandlers
+  PublicInvitationsHandlers
 ] as const

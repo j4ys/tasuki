@@ -7,8 +7,9 @@ import { Orgs } from "./Orgs.ts"
 import { Roles } from "./Roles.ts"
 
 /**
- * All domain services. Requires `SqlClient`, `Mailer` and `AuthConfig`, so the
- * entrypoint and tests choose the database and how email is delivered.
+ * All domain services. Requires `SqlClient`, `Mailer`, `AuthConfig` and
+ * `Accounts`, so the entrypoint and tests choose the database, how email is
+ * delivered and how sign-in accounts are created.
  */
 export const ServicesLive = Layer.mergeAll(Invitations.layer, Members.layer).pipe(
   Layer.provideMerge(Orgs.layer),
