@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { PgClient } from "@effect/sql-pg"
-import { Effect, Layer, Redacted } from "effect"
+import { Context, Effect, Layer, Redacted } from "effect"
 import pg from "pg"
 import { MigratorLive, pgOptions } from "../../src/Database.ts"
 
@@ -21,9 +21,14 @@ const admin = (statement: string) =>
     }
   }).pipe(Effect.orDie)
 
+/** Connection URL of the current test database, for clients other than `SqlClient`. */
+export class TestDatabaseUrl extends Context.Service<TestDatabaseUrl, string>()(
+  "tasuki/test/TestDatabaseUrl"
+) {}
+
 /**
  * A fresh, fully migrated database for one test file, dropped afterwards.
- * Provides `SqlClient` (and `PgClient`).
+ * Provides `SqlClient` (and `PgClient`) and `TestDatabaseUrl`.
  */
 export const TestDatabase = Layer.unwrap(
   Effect.gen(function* () {
@@ -34,7 +39,8 @@ export const TestDatabase = Layer.unwrap(
     const url = new URL(baseUrl)
     url.pathname = `/${name}`
     return MigratorLive.pipe(
-      Layer.provideMerge(PgClient.layer({ url: Redacted.make(url.toString()), ...pgOptions }))
+      Layer.provideMerge(PgClient.layer({ url: Redacted.make(url.toString()), ...pgOptions })),
+      Layer.merge(Layer.succeed(TestDatabaseUrl, url.toString()))
     )
   })
 ).pipe(Layer.orDie)

@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { Authentication } from "./Auth.ts"
+import { Authentication, Password, Username } from "./Auth.ts"
 import { Conflict, Forbidden, NotFound } from "./Errors.ts"
 import { InvitationId, OrgId, RoleId } from "./Ids.ts"
 import { MyOrg } from "./Orgs.ts"
@@ -70,6 +70,17 @@ export class InvitationPreview extends Schema.Class<InvitationPreview>("Invitati
   expiresAt: Schema.Date
 }) {}
 
+/** Creates a password account for the invited email (see `PublicInvitationsApi.signUp`). */
+export const InvitationSignUp = Schema.Struct({
+  name: Schema.String.check(
+    Schema.isTrimmed({ message: "Remove leading and trailing spaces" }),
+    Schema.isBetweenLength(1, 80, { message: "Must be 1 to 80 characters" })
+  ),
+  username: Username,
+  password: Password
+})
+export type InvitationSignUp = typeof InvitationSignUp.Type
+
 const token = { token: Schema.String }
 
 export class InvitationsApi extends HttpApiGroup.make("invitations")
@@ -102,11 +113,19 @@ export class InvitationsApi extends HttpApiGroup.make("invitations")
   )
   .middleware(Authentication) {}
 
-/** Unauthenticated: the invite page shows who invited you before you sign in. */
-export class InvitationPreviewApi extends HttpApiGroup.make("invitationPreview").add(
-  HttpApiEndpoint.get("get", "/invitations/:token", {
+/** Unauthenticated: used by the invite page before the invitee has signed in. */
+export class PublicInvitationsApi extends HttpApiGroup.make("publicInvitations").add(
+  HttpApiEndpoint.get("preview", "/invitations/:token", {
     params: token,
     success: InvitationPreview,
     error: NotFound
+  }),
+  // Creates a password account for the invited email, already verified:
+  // opening the emailed link proves the address. The client then signs in
+  // and accepts the invitation as usual.
+  HttpApiEndpoint.post("signUp", "/invitations/:token/sign-up", {
+    params: token,
+    payload: InvitationSignUp,
+    error: [NotFound, InvitationExpired, Conflict]
   })
 ) {}

@@ -47,13 +47,16 @@ export class AuthConfig extends Context.Service<
   )
 
   /** Fixed settings for tests; no environment needed. */
-  static readonly layerTest = (providers: ReadonlyArray<AuthProvider> = []) =>
+  static readonly layerTest = (
+    providers: ReadonlyArray<AuthProvider> = [],
+    databaseUrl = "postgres://unused"
+  ) =>
     Layer.succeed(
       AuthConfig,
       AuthConfig.of({
         baseUrl: "http://localhost:5173",
         secret: Redacted.make("test-secret-test-secret-test-secret"),
-        databaseUrl: Redacted.make("postgres://unused"),
+        databaseUrl: Redacted.make(databaseUrl),
         google: Option.none(),
         github: Option.none(),
         providers

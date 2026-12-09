@@ -127,7 +127,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
 
         // The invite page works before signing in.
         yield* signInAs(null)
-        const preview = yield* client.invitationPreview.get({ params: { token } })
+        const preview = yield* client.publicInvitations.preview({ params: { token } })
         assert.strictEqual(preview.status, "pending")
         assert.strictEqual(preview.invitedBy, owner.name)
 
@@ -206,8 +206,8 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         yield* client.invitations.resend({ params: { orgId: org.id, invitationId: invitation.id } })
         const second = yield* lastInviteToken(dana.email)
         assert.notStrictEqual(first, second)
-        const old = yield* client.invitationPreview
-          .get({ params: { token: first } })
+        const old = yield* client.publicInvitations
+          .preview({ params: { token: first } })
           .pipe(Effect.flip)
         assert.strictEqual(old._tag, "NotFound")
 

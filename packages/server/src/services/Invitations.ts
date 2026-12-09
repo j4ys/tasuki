@@ -9,6 +9,7 @@ import {
   InvitationExpired,
   InvitationLink,
   InvitationPreview,
+  type InvitationSignUp,
   type InvitationStatus,
   InvitationTtlDays,
   InvitedBy
@@ -19,6 +20,7 @@ import { Context, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
 import { AuthConfig } from "../AuthConfig.ts"
 import { isUniqueViolation } from "../Database.ts"
+import { Accounts } from "./Accounts.ts"
 import { Audit } from "./Audit.ts"
 import { Authz, isOrgAdmin, type OrgAccess } from "./Authz.ts"
 import { Mailer } from "./Mailer.ts"
@@ -92,6 +94,14 @@ export class Invitations extends Context.Service<
     readonly accept: (
       token: string
     ) => Effect.Effect<MyOrg, NotFound | InvitationExpired | InvitationEmailMismatch, CurrentUser>
+    /**
+     * Creates a password account for the invited email. The email counts as
+     * verified, since the token only reaches the invitee through that inbox.
+     */
+    readonly signUp: (
+      token: string,
+      input: InvitationSignUp
+    ) => Effect.Effect<void, NotFound | InvitationExpired | Conflict>
   }
 >()("tasuki/server/Invitations") {
   static readonly layer = Layer.effect(
@@ -103,6 +113,7 @@ export class Invitations extends Context.Service<
       const orgs = yield* Orgs
       const audit = yield* Audit
       const mailer = yield* Mailer
+      const accounts = yield* Accounts
       const { baseUrl } = yield* AuthConfig
 
       const linkFor = (token: string) => `${baseUrl}/invite/${token}`
@@ -381,7 +392,49 @@ export class Invitations extends Context.Service<
         return yield* orgs.forUser(orgId, user.id).pipe(Effect.orDie)
       })
 
-      return Invitations.of({ list, create, resend, revoke, preview, accept })
+      const signUp = Effect.fn("Invitations.signUp")(function* (
+        token: string,
+        input: InvitationSignUp
+      ) {
+        const row = yield* findByToken(token, false)
+        const status = statusOf(row, new Date())
+        if (status === "expired") {
+          return yield* new InvitationExpired({
+            message: "This invitation has expired. Ask for a new one."
+          })
+        }
+        if (status !== "pending") {
+          return yield* new NotFound({ message: "This invitation is no longer valid." })
+        }
+        const [existing] = yield* sql`SELECT 1 FROM users WHERE email = ${row.email}`.pipe(
+          Effect.orDie
+        )
+        if (existing) {
+          return yield* new Conflict({
+            message: `There's already an account for ${row.email}. Sign in instead.`
+          })
+        }
+
+        const userId = yield* accounts.createPasswordAccount({
+          email: row.email,
+          name: input.name,
+          username: input.username,
+          password: input.password
+        })
+        yield* sql`
+          UPDATE users SET email_verified = true, updated_at = now() WHERE id = ${userId}
+        `.pipe(Effect.orDie)
+        yield* audit.log({
+          orgId: row.orgId,
+          actorId: userId,
+          entityType: "invitation",
+          entityId: row.id,
+          action: "invitation.account_created",
+          diff: { email: row.email, method: "password" }
+        })
+      })
+
+      return Invitations.of({ list, create, resend, revoke, preview, accept, signUp })
     })
   )
 }
