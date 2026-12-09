@@ -22,7 +22,7 @@ packages/
 
 ## Getting started
 
-Prerequisites: Node.js 26 (`nvm use`), pnpm, Docker.
+Prerequisites: Node.js 26 (`nvm use`), pnpm, and a container engine: [Podman](https://podman.io) with `podman-compose` (preferred), or Docker with Compose. See [Containers](#containers).
 
 ```sh
 pnpm install
@@ -52,6 +52,29 @@ Open http://localhost:5173 and sign in with Google or GitHub. Always use `localh
 | `pnpm test` | Run tests |
 | `pnpm lint` / `pnpm format` | Biome check / fix |
 | `pnpm build` | Production build of the web app |
+| `pnpm db:up` / `pnpm db:down` | Start / stop the local services in `compose.yaml` |
+| `pnpm db:logs` | Follow the local services' logs |
+
+## Containers
+
+The local services (Postgres, pgAdmin, Mailpit) are defined in `compose.yaml`. `pnpm db:*` runs them through `scripts/compose.sh`, which uses **Podman** if it's installed and falls back to **Docker** otherwise. To force one, set `CONTAINER_ENGINE`:
+
+```sh
+CONTAINER_ENGINE=docker pnpm db:up
+```
+
+Installing Podman:
+
+| OS | Command |
+|---|---|
+| Arch | `sudo pacman -S podman podman-compose` |
+| Fedora | `sudo dnf install podman podman-compose` |
+| Debian / Ubuntu | `sudo apt install podman podman-compose` |
+| macOS | `brew install podman podman-compose && podman machine init && podman machine start` |
+
+Podman runs rootless, so no daemon or `docker` group is needed. `podman compose` hands off to `podman-compose`; if only `docker-compose` is installed it will use that instead, which needs the Podman socket (`systemctl --user enable --now podman.socket`).
+
+Switching an existing machine from Docker to Podman: run `CONTAINER_ENGINE=docker pnpm db:down` first so the ports are free. Podman has its own volumes, so the local database starts empty; migrations recreate the schema on the next server start, and you sign in again.
 
 ## Migrations
 

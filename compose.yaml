@@ -1,11 +1,19 @@
 name: tasuki
 
+# Local dev services. Works with Podman (preferred) and Docker; run it through
+# `pnpm db:up` / `pnpm db:down`, which pick whichever engine is installed
+# (see scripts/compose.sh).
+#
+# Images use fully qualified names so Podman doesn't have to resolve short
+# names, and bind mounts carry `z` so they work on SELinux hosts (Docker
+# ignores it elsewhere).
+#
 # Local S3 storage for attachments is added in Phase 5. MinIO's images were
 # removed from Docker Hub in 2026, so a different S3-compatible server will be used.
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: docker.io/library/postgres:18-alpine
     environment:
       POSTGRES_USER: tasuki
       POSTGRES_PASSWORD: tasuki
@@ -23,7 +31,7 @@ services:
   # Database UI at http://localhost:5050. Runs in desktop mode (no pgAdmin login)
   # and comes with the local Postgres server pre-registered; its password is "tasuki".
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: docker.io/dpage/pgadmin4:latest
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: admin
@@ -33,13 +41,13 @@ services:
       - "5050:80"
     volumes:
       - pgadmin-data:/var/lib/pgadmin
-      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - ./containers/pgadmin/servers.json:/pgadmin4/servers.json:ro,z
     depends_on:
       postgres:
         condition: service_healthy
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: docker.io/axllent/mailpit:latest
     ports:
       - "1025:1025" # SMTP
       - "8025:8025" # Web UI

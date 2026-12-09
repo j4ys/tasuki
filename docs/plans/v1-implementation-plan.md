@@ -52,7 +52,7 @@ tasuki/
     server/          # Effect backend: layers, repos, services, HttpApi handlers, migrations, Better Auth
     web/             # React SPA
   docs/plans/        # Planning documents
-  docker-compose.yml # Dev: Postgres + Mailpit (+ local S3 from Phase 5)
+  compose.yaml       # Dev: Postgres + pgAdmin + Mailpit (+ local S3 from Phase 5); Podman first, Docker works too
   docker-compose.prod.yml
 ```
 
@@ -287,7 +287,7 @@ The bucket is private. File bytes never pass through the app server.
 
 ### Local development
 
-`docker-compose.yml` runs:
+`compose.yaml` (run with Podman, or Docker as a fallback) runs:
 
 - Postgres
 - Local S3-compatible server (from Phase 5)
