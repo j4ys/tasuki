@@ -1,12 +1,14 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { callApi } from "../lib/api.ts"
+import { callApi } from "../../lib/api.ts"
+import { meQuery } from "../../lib/auth.ts"
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authed/")({
   component: Home
 })
 
 function Home() {
+  const { data: me } = useSuspenseQuery(meQuery)
   const health = useQuery({
     queryKey: ["health"],
     queryFn: ({ signal }) => callApi((client) => client.health(), { signal }),
@@ -15,8 +17,8 @@ function Home() {
 
   return (
     <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-3xl font-semibold">Tasuki</h1>
-      <p className="mt-1 text-neutral-500">Simple task management.</p>
+      <h1 className="text-2xl font-semibold">Welcome{me ? `, ${me.name}` : ""}</h1>
+      <p className="mt-1 text-neutral-500">Organizations and boards arrive in the next phases.</p>
 
       <section className="mt-8 rounded-lg border border-neutral-200 bg-white p-4">
         <h2 className="text-sm font-medium text-neutral-500">API status</h2>

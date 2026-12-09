@@ -13,10 +13,13 @@
     "@effect/platform-node": "4.1.7",
     "@effect/sql-pg": "4.1.7",
     "@tasuki/domain": "workspace:*",
-    "effect": "4.1.7"
+    "better-auth": "1.7.29",
+    "effect": "4.1.7",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",
+    "@types/pg": "8.23.1",
     "vitest": "5.1.2"
   }
 }

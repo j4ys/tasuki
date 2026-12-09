@@ -13,8 +13,9 @@
     "test": "pnpm -r test",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:up": "./scripts/compose.sh up -d",
+    "db:down": "./scripts/compose.sh down",
+    "db:logs": "./scripts/compose.sh logs -f"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
