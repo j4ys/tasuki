@@ -27,4 +27,11 @@ case "$engine" in
     ;;
 esac
 
+# `podman compose` prefers docker-compose over podman-compose when both are
+# installed, and docker-compose needs the Podman API socket running. Call
+# podman-compose directly when it's available so no socket is needed.
+if [ "$engine" = podman ] && command -v podman-compose >/dev/null 2>&1; then
+  exec podman-compose "$@"
+fi
+
 exec "$engine" compose "$@"

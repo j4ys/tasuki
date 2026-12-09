@@ -72,9 +72,16 @@ Installing Podman:
 | Debian / Ubuntu | `sudo apt install podman podman-compose` |
 | macOS | `brew install podman podman-compose && podman machine init && podman machine start` |
 
-Podman runs rootless, so no daemon or `docker` group is needed. `podman compose` hands off to `podman-compose`; if only `docker-compose` is installed it will use that instead, which needs the Podman socket (`systemctl --user enable --now podman.socket`).
+Podman runs rootless, so no daemon or `docker` group is needed. The script calls `podman-compose` directly when it is installed. Without it, `podman compose` falls back to `docker-compose`, which needs the Podman socket (`systemctl --user enable --now podman.socket`).
 
 Switching an existing machine from Docker to Podman: run `CONTAINER_ENGINE=docker pnpm db:down` first so the ports are free. Podman has its own volumes, so the local database starts empty; migrations recreate the schema on the next server start, and you sign in again.
+
+If Podman fails with `Process org.freedesktop.systemd1 exited with status 1`, `Failed to add pause process to systemd sandbox cgroup`, or `podman-compose` keeps repeating `podman wait ... no such container`, your shell's `DBUS_SESSION_BUS_ADDRESS` points at a separately started dbus daemon (often from `dbus-launch` in an X/WM startup script) instead of systemd's user bus. Rootless Podman needs the systemd one to create cgroups. Fix it for the current shell, and in your shell profile to make it stick:
+
+```sh
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+podman pod rm -f pod_tasuki   # clean up the half-created pod, then pnpm db:up again
+```
 
 ## Migrations
 
