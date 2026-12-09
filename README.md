@@ -49,7 +49,7 @@ Open http://localhost:5173 and sign in with Google or GitHub. Always use `localh
 |---|---|
 | `pnpm dev` | Run server and web in watch mode |
 | `pnpm typecheck` | Type-check all packages |
-| `pnpm test` | Run tests |
+| `pnpm test` | Run tests. Server integration tests need Postgres running (`pnpm db:up`); each test file uses its own throwaway database |
 | `pnpm lint` / `pnpm format` | Biome check / fix |
 | `pnpm build` | Production build of the web app |
 | `pnpm db:up` / `pnpm db:down` | Start / stop the local services in `compose.yaml` |

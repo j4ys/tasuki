@@ -8,15 +8,19 @@ import { AuthenticationLive, AuthRoutes, BetterAuth, Sessions } from "./Auth.ts"
 import { AuthConfig } from "./AuthConfig.ts"
 import { DatabaseHealth, SqlLive } from "./Database.ts"
 import { MeHandlers } from "./http/Me.ts"
+import { OrgHandlers } from "./http/Orgs.ts"
 import { SystemHandlers } from "./http/System.ts"
+import { ServicesLive } from "./services/index.ts"
+import { Mailer } from "./services/Mailer.ts"
 
 // BetterAuth is built after SqlLive so migrations (incl. the auth tables) have run.
 const AuthLive = BetterAuth.layer.pipe(Layer.provideMerge(SqlLive))
 
 const ApiRoutes = HttpApiBuilder.layer(TasukiApi, { openapiPath: "/api/openapi.json" }).pipe(
-  Layer.provide([SystemHandlers, MeHandlers]),
+  Layer.provide([SystemHandlers, MeHandlers, ...OrgHandlers]),
   Layer.provide(AuthenticationLive),
-  Layer.provide([Sessions.layer, DatabaseHealth.layer, AuthConfig.layer]),
+  Layer.provide(ServicesLive),
+  Layer.provide([Sessions.layer, DatabaseHealth.layer, AuthConfig.layer, Mailer.layer]),
   Layer.provide(AuthLive)
 )
 

@@ -165,7 +165,7 @@ Add the table `permission_overrides (board_id, user_id, permission, effect: 'all
 ```
 Config ─┬─ PgLive (SqlClient) ── Migrator
         ├─ BetterAuth (wraps the betterAuth() instance)
-        ├─ Mailer (Resend | Console)
+        ├─ Mailer (SMTP via nodemailer, e.g. Mailpit / Resend | Console)
         └─ ObjectStorage (S3 client → local S3 / R2)
 
 Repos:    OrgRepo, MemberRepo, RoleRepo, InvitationRepo, BoardRepo, StatusRepo,
@@ -311,7 +311,7 @@ R2 and the local server share the S3 API, so only the endpoint and credentials d
 
 GitHub Actions:
 
-- typecheck, lint, unit and integration tests (Postgres via testcontainers)
+- typecheck, lint, unit and integration tests (a Postgres service container; each test file creates and drops its own database)
 - build Docker images
 - deploy to the Droplet over SSH, running migrations on startup
 
@@ -330,7 +330,7 @@ GitHub Actions:
 ## 11. Testing strategy
 
 - **Authz:** a table-driven matrix of (role × permission × board visibility × membership) giving the expected decision. This is the most important test suite.
-- **Services:** run against a real Postgres (testcontainers) with layers swapped in tests (e.g. a `Mailer` that records sent emails, in-memory `ObjectStorage`).
+- **Services:** run against a real Postgres (a throwaway database per test file, on the dev or CI Postgres server) with layers swapped in tests (e.g. a `Mailer` that records sent emails, in-memory `ObjectStorage`).
 - **API:** run against `HttpApiBuilder` with test layers, checking error status codes (401/403/404/409).
 - **Web:** component tests for `<Can>`, the role editor and kanban reordering. Playwright covers invite → accept → create task → comment → notification.
 

@@ -1,7 +1,7 @@
 import { Context, Schema } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
 
-export const UserId = Schema.String.pipe(Schema.brand("UserId"))
+export const UserId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("UserId"))
 export type UserId = typeof UserId.Type
 
 /** The signed-in user, as exposed to the API and the web app. */
