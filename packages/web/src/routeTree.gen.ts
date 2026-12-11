@@ -18,9 +18,15 @@ import { Route as AuthedOrgSlugRouteImport } from './routes/_authed/$orgSlug'
 import { Route as AuthedOnboardingRouteImport } from './routes/_authed/onboarding'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthedOrgSlugIndexRouteImport } from './routes/_authed/$orgSlug/index'
+import { Route as AuthedOrgSlugSettingsRouteImport } from './routes/_authed/$orgSlug/settings'
+import { Route as AuthedOrgSlugBBoardKeyRouteImport } from './routes/_authed/$orgSlug/b/$boardKey'
+import { Route as AuthedOrgSlugSettingsIndexRouteImport } from './routes/_authed/$orgSlug/settings/index'
 import { Route as AuthedOrgSlugSettingsGeneralRouteImport } from './routes/_authed/$orgSlug/settings/general'
 import { Route as AuthedOrgSlugSettingsInvitationsRouteImport } from './routes/_authed/$orgSlug/settings/invitations'
 import { Route as AuthedOrgSlugSettingsMembersRouteImport } from './routes/_authed/$orgSlug/settings/members'
+import { Route as AuthedOrgSlugSettingsRolesRouteImport } from './routes/_authed/$orgSlug/settings/roles'
+import { Route as AuthedOrgSlugBBoardKeyIndexRouteImport } from './routes/_authed/$orgSlug/b/$boardKey/index'
+import { Route as AuthedOrgSlugBBoardKeySettingsRouteImport } from './routes/_authed/$orgSlug/b/$boardKey/settings'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -66,23 +72,57 @@ const AuthedOrgSlugIndexRoute = AuthedOrgSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedOrgSlugRoute,
 } as any)
+const AuthedOrgSlugSettingsRoute = AuthedOrgSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthedOrgSlugRoute,
+} as any)
+const AuthedOrgSlugBBoardKeyRoute = AuthedOrgSlugBBoardKeyRouteImport.update({
+  id: '/b/$boardKey',
+  path: '/b/$boardKey',
+  getParentRoute: () => AuthedOrgSlugRoute,
+} as any)
+const AuthedOrgSlugSettingsIndexRoute =
+  AuthedOrgSlugSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedOrgSlugSettingsRoute,
+  } as any)
 const AuthedOrgSlugSettingsGeneralRoute =
   AuthedOrgSlugSettingsGeneralRouteImport.update({
-    id: '/settings/general',
-    path: '/settings/general',
-    getParentRoute: () => AuthedOrgSlugRoute,
+    id: '/general',
+    path: '/general',
+    getParentRoute: () => AuthedOrgSlugSettingsRoute,
   } as any)
 const AuthedOrgSlugSettingsInvitationsRoute =
   AuthedOrgSlugSettingsInvitationsRouteImport.update({
-    id: '/settings/invitations',
-    path: '/settings/invitations',
-    getParentRoute: () => AuthedOrgSlugRoute,
+    id: '/invitations',
+    path: '/invitations',
+    getParentRoute: () => AuthedOrgSlugSettingsRoute,
   } as any)
 const AuthedOrgSlugSettingsMembersRoute =
   AuthedOrgSlugSettingsMembersRouteImport.update({
-    id: '/settings/members',
-    path: '/settings/members',
-    getParentRoute: () => AuthedOrgSlugRoute,
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AuthedOrgSlugSettingsRoute,
+  } as any)
+const AuthedOrgSlugSettingsRolesRoute =
+  AuthedOrgSlugSettingsRolesRouteImport.update({
+    id: '/roles',
+    path: '/roles',
+    getParentRoute: () => AuthedOrgSlugSettingsRoute,
+  } as any)
+const AuthedOrgSlugBBoardKeyIndexRoute =
+  AuthedOrgSlugBBoardKeyIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedOrgSlugBBoardKeyRoute,
+  } as any)
+const AuthedOrgSlugBBoardKeySettingsRoute =
+  AuthedOrgSlugBBoardKeySettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthedOrgSlugBBoardKeyRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -93,10 +133,16 @@ export interface FileRoutesByFullPath {
   '/$orgSlug': typeof AuthedOrgSlugRouteWithChildren
   '/onboarding': typeof AuthedOnboardingRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/$orgSlug/settings': typeof AuthedOrgSlugSettingsRouteWithChildren
   '/$orgSlug/': typeof AuthedOrgSlugIndexRoute
+  '/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyRouteWithChildren
   '/$orgSlug/settings/general': typeof AuthedOrgSlugSettingsGeneralRoute
   '/$orgSlug/settings/invitations': typeof AuthedOrgSlugSettingsInvitationsRoute
   '/$orgSlug/settings/members': typeof AuthedOrgSlugSettingsMembersRoute
+  '/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
+  '/$orgSlug/settings/': typeof AuthedOrgSlugSettingsIndexRoute
+  '/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
+  '/$orgSlug/b/$boardKey/': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -109,6 +155,10 @@ export interface FileRoutesByTo {
   '/$orgSlug/settings/general': typeof AuthedOrgSlugSettingsGeneralRoute
   '/$orgSlug/settings/invitations': typeof AuthedOrgSlugSettingsInvitationsRoute
   '/$orgSlug/settings/members': typeof AuthedOrgSlugSettingsMembersRoute
+  '/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
+  '/$orgSlug/settings': typeof AuthedOrgSlugSettingsIndexRoute
+  '/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
+  '/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -120,10 +170,16 @@ export interface FileRoutesById {
   '/_authed/onboarding': typeof AuthedOnboardingRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/$orgSlug/settings': typeof AuthedOrgSlugSettingsRouteWithChildren
   '/_authed/$orgSlug/': typeof AuthedOrgSlugIndexRoute
+  '/_authed/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyRouteWithChildren
   '/_authed/$orgSlug/settings/general': typeof AuthedOrgSlugSettingsGeneralRoute
   '/_authed/$orgSlug/settings/invitations': typeof AuthedOrgSlugSettingsInvitationsRoute
   '/_authed/$orgSlug/settings/members': typeof AuthedOrgSlugSettingsMembersRoute
+  '/_authed/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
+  '/_authed/$orgSlug/settings/': typeof AuthedOrgSlugSettingsIndexRoute
+  '/_authed/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
+  '/_authed/$orgSlug/b/$boardKey/': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -135,10 +191,16 @@ export interface FileRouteTypes {
     | '/$orgSlug'
     | '/onboarding'
     | '/invite/$token'
+    | '/$orgSlug/settings'
     | '/$orgSlug/'
+    | '/$orgSlug/b/$boardKey'
     | '/$orgSlug/settings/general'
     | '/$orgSlug/settings/invitations'
     | '/$orgSlug/settings/members'
+    | '/$orgSlug/settings/roles'
+    | '/$orgSlug/settings/'
+    | '/$orgSlug/b/$boardKey/settings'
+    | '/$orgSlug/b/$boardKey/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -151,6 +213,10 @@ export interface FileRouteTypes {
     | '/$orgSlug/settings/general'
     | '/$orgSlug/settings/invitations'
     | '/$orgSlug/settings/members'
+    | '/$orgSlug/settings/roles'
+    | '/$orgSlug/settings'
+    | '/$orgSlug/b/$boardKey/settings'
+    | '/$orgSlug/b/$boardKey'
   id:
     | '__root__'
     | '/_authed'
@@ -161,10 +227,16 @@ export interface FileRouteTypes {
     | '/_authed/onboarding'
     | '/invite/$token'
     | '/_authed/'
+    | '/_authed/$orgSlug/settings'
     | '/_authed/$orgSlug/'
+    | '/_authed/$orgSlug/b/$boardKey'
     | '/_authed/$orgSlug/settings/general'
     | '/_authed/$orgSlug/settings/invitations'
     | '/_authed/$orgSlug/settings/members'
+    | '/_authed/$orgSlug/settings/roles'
+    | '/_authed/$orgSlug/settings/'
+    | '/_authed/$orgSlug/b/$boardKey/settings'
+    | '/_authed/$orgSlug/b/$boardKey/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -240,42 +312,119 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgSlugIndexRouteImport
       parentRoute: typeof AuthedOrgSlugRoute
     }
+    '/_authed/$orgSlug/settings': {
+      id: '/_authed/$orgSlug/settings'
+      path: '/settings'
+      fullPath: '/$orgSlug/settings'
+      preLoaderRoute: typeof AuthedOrgSlugSettingsRouteImport
+      parentRoute: typeof AuthedOrgSlugRoute
+    }
+    '/_authed/$orgSlug/b/$boardKey': {
+      id: '/_authed/$orgSlug/b/$boardKey'
+      path: '/b/$boardKey'
+      fullPath: '/$orgSlug/b/$boardKey'
+      preLoaderRoute: typeof AuthedOrgSlugBBoardKeyRouteImport
+      parentRoute: typeof AuthedOrgSlugRoute
+    }
+    '/_authed/$orgSlug/settings/': {
+      id: '/_authed/$orgSlug/settings/'
+      path: '/'
+      fullPath: '/$orgSlug/settings/'
+      preLoaderRoute: typeof AuthedOrgSlugSettingsIndexRouteImport
+      parentRoute: typeof AuthedOrgSlugSettingsRoute
+    }
     '/_authed/$orgSlug/settings/general': {
       id: '/_authed/$orgSlug/settings/general'
-      path: '/settings/general'
+      path: '/general'
       fullPath: '/$orgSlug/settings/general'
       preLoaderRoute: typeof AuthedOrgSlugSettingsGeneralRouteImport
-      parentRoute: typeof AuthedOrgSlugRoute
+      parentRoute: typeof AuthedOrgSlugSettingsRoute
     }
     '/_authed/$orgSlug/settings/invitations': {
       id: '/_authed/$orgSlug/settings/invitations'
-      path: '/settings/invitations'
+      path: '/invitations'
       fullPath: '/$orgSlug/settings/invitations'
       preLoaderRoute: typeof AuthedOrgSlugSettingsInvitationsRouteImport
-      parentRoute: typeof AuthedOrgSlugRoute
+      parentRoute: typeof AuthedOrgSlugSettingsRoute
     }
     '/_authed/$orgSlug/settings/members': {
       id: '/_authed/$orgSlug/settings/members'
-      path: '/settings/members'
+      path: '/members'
       fullPath: '/$orgSlug/settings/members'
       preLoaderRoute: typeof AuthedOrgSlugSettingsMembersRouteImport
-      parentRoute: typeof AuthedOrgSlugRoute
+      parentRoute: typeof AuthedOrgSlugSettingsRoute
+    }
+    '/_authed/$orgSlug/settings/roles': {
+      id: '/_authed/$orgSlug/settings/roles'
+      path: '/roles'
+      fullPath: '/$orgSlug/settings/roles'
+      preLoaderRoute: typeof AuthedOrgSlugSettingsRolesRouteImport
+      parentRoute: typeof AuthedOrgSlugSettingsRoute
+    }
+    '/_authed/$orgSlug/b/$boardKey/': {
+      id: '/_authed/$orgSlug/b/$boardKey/'
+      path: '/'
+      fullPath: '/$orgSlug/b/$boardKey/'
+      preLoaderRoute: typeof AuthedOrgSlugBBoardKeyIndexRouteImport
+      parentRoute: typeof AuthedOrgSlugBBoardKeyRoute
+    }
+    '/_authed/$orgSlug/b/$boardKey/settings': {
+      id: '/_authed/$orgSlug/b/$boardKey/settings'
+      path: '/settings'
+      fullPath: '/$orgSlug/b/$boardKey/settings'
+      preLoaderRoute: typeof AuthedOrgSlugBBoardKeySettingsRouteImport
+      parentRoute: typeof AuthedOrgSlugBBoardKeyRoute
     }
   }
 }
 
-interface AuthedOrgSlugRouteChildren {
-  AuthedOrgSlugIndexRoute: typeof AuthedOrgSlugIndexRoute
+interface AuthedOrgSlugSettingsRouteChildren {
   AuthedOrgSlugSettingsGeneralRoute: typeof AuthedOrgSlugSettingsGeneralRoute
   AuthedOrgSlugSettingsInvitationsRoute: typeof AuthedOrgSlugSettingsInvitationsRoute
   AuthedOrgSlugSettingsMembersRoute: typeof AuthedOrgSlugSettingsMembersRoute
+  AuthedOrgSlugSettingsRolesRoute: typeof AuthedOrgSlugSettingsRolesRoute
+  AuthedOrgSlugSettingsIndexRoute: typeof AuthedOrgSlugSettingsIndexRoute
 }
 
-const AuthedOrgSlugRouteChildren: AuthedOrgSlugRouteChildren = {
-  AuthedOrgSlugIndexRoute: AuthedOrgSlugIndexRoute,
+const AuthedOrgSlugSettingsRouteChildren: AuthedOrgSlugSettingsRouteChildren = {
   AuthedOrgSlugSettingsGeneralRoute: AuthedOrgSlugSettingsGeneralRoute,
   AuthedOrgSlugSettingsInvitationsRoute: AuthedOrgSlugSettingsInvitationsRoute,
   AuthedOrgSlugSettingsMembersRoute: AuthedOrgSlugSettingsMembersRoute,
+  AuthedOrgSlugSettingsRolesRoute: AuthedOrgSlugSettingsRolesRoute,
+  AuthedOrgSlugSettingsIndexRoute: AuthedOrgSlugSettingsIndexRoute,
+}
+
+const AuthedOrgSlugSettingsRouteWithChildren =
+  AuthedOrgSlugSettingsRoute._addFileChildren(
+    AuthedOrgSlugSettingsRouteChildren,
+  )
+
+interface AuthedOrgSlugBBoardKeyRouteChildren {
+  AuthedOrgSlugBBoardKeySettingsRoute: typeof AuthedOrgSlugBBoardKeySettingsRoute
+  AuthedOrgSlugBBoardKeyIndexRoute: typeof AuthedOrgSlugBBoardKeyIndexRoute
+}
+
+const AuthedOrgSlugBBoardKeyRouteChildren: AuthedOrgSlugBBoardKeyRouteChildren =
+  {
+    AuthedOrgSlugBBoardKeySettingsRoute: AuthedOrgSlugBBoardKeySettingsRoute,
+    AuthedOrgSlugBBoardKeyIndexRoute: AuthedOrgSlugBBoardKeyIndexRoute,
+  }
+
+const AuthedOrgSlugBBoardKeyRouteWithChildren =
+  AuthedOrgSlugBBoardKeyRoute._addFileChildren(
+    AuthedOrgSlugBBoardKeyRouteChildren,
+  )
+
+interface AuthedOrgSlugRouteChildren {
+  AuthedOrgSlugSettingsRoute: typeof AuthedOrgSlugSettingsRouteWithChildren
+  AuthedOrgSlugIndexRoute: typeof AuthedOrgSlugIndexRoute
+  AuthedOrgSlugBBoardKeyRoute: typeof AuthedOrgSlugBBoardKeyRouteWithChildren
+}
+
+const AuthedOrgSlugRouteChildren: AuthedOrgSlugRouteChildren = {
+  AuthedOrgSlugSettingsRoute: AuthedOrgSlugSettingsRouteWithChildren,
+  AuthedOrgSlugIndexRoute: AuthedOrgSlugIndexRoute,
+  AuthedOrgSlugBBoardKeyRoute: AuthedOrgSlugBBoardKeyRouteWithChildren,
 }
 
 const AuthedOrgSlugRouteWithChildren = AuthedOrgSlugRoute._addFileChildren(

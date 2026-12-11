@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 import type { OrgId } from "@tasuki/domain/Ids"
 import type { MyOrg } from "@tasuki/domain/Orgs"
 import type { OrgPermission } from "@tasuki/domain/Permissions"
+import { SystemRoleIds } from "@tasuki/domain/Roles"
 import { callApi } from "./api.ts"
 
 /** Orgs the signed-in user belongs to, with their role and permissions in each. */
@@ -34,6 +35,10 @@ export const invitationsQuery = (orgId: OrgId) =>
     queryFn: ({ signal }) =>
       callApi((client) => client.invitations.list({ params: { orgId } }), { signal })
   })
+
+/** Owners and admins: the only ones who can grant or take away Admin. */
+export const isOrgAdmin = (org: MyOrg) =>
+  org.role.id === SystemRoleIds.owner || org.role.id === SystemRoleIds.admin
 
 /** Whether the current user holds a permission in the org. The server enforces it regardless. */
 export const can = (org: MyOrg, permission: OrgPermission) => org.permissions.includes(permission)

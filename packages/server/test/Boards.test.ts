@@ -37,6 +37,19 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
       })
     )
 
+    it.effect("boards can be found by key, ignoring case, but not by outsiders", () =>
+      Effect.gen(function* () {
+        const { client, org, board } = yield* ownerWithBoard
+        const found = yield* client.boards.getByKey({ params: { orgId: org.id, key: "web" } })
+        assert.strictEqual(found.id, board.id)
+        yield* addMember(org.id)
+        const hidden = yield* client.boards
+          .getByKey({ params: { orgId: org.id, key: "WEB" } })
+          .pipe(Effect.flip)
+        assert.strictEqual(hidden._tag, "NotFound")
+      })
+    )
+
     it.effect("keys are unique per org, including archived boards", () =>
       Effect.gen(function* () {
         const { client, org, board } = yield* ownerWithBoard
