@@ -1,5 +1,7 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router"
+import { Button } from "@tasuki/ui/components/button"
+import { UserAvatar } from "../components/UserAvatar.tsx"
 import { authClient, meQuery } from "../lib/auth.ts"
 
 /** Layout for every page that requires a signed-in user. */
@@ -24,19 +26,15 @@ function AuthedLayout() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-6 py-3">
+      <header className="flex h-[53px] items-center justify-between border-b px-6">
         <span className="font-semibold">Tasuki</span>
         {me && (
-          <div className="flex items-center gap-3 text-sm">
-            {me.image && <img src={me.image} alt="" className="size-7 rounded-full" />}
+          <div className="flex items-center gap-3">
+            <UserAvatar name={me.name} image={me.image} className="size-7" />
             <span>{me.name}</span>
-            <button
-              type="button"
-              onClick={signOut}
-              className="rounded-md px-2 py-1 text-neutral-600 hover:bg-neutral-100"
-            >
+            <Button variant="ghost" onClick={signOut}>
               Sign out
-            </button>
+            </Button>
           </div>
         )}
       </header>

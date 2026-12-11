@@ -14,8 +14,10 @@
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "@tasuki/domain": "workspace:*",
+    "@tasuki/ui": "workspace:*",
     "better-auth": "1.7.29",
     "effect": "4.1.7",
+    "lucide-react": "1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

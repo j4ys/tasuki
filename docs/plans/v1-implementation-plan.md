@@ -50,6 +50,7 @@ tasuki/
   packages/
     domain/          # Shared: Schemas, branded IDs, typed errors, permission catalog, HttpApi definition
     server/          # Effect backend: layers, repos, services, HttpApi handlers, migrations, Better Auth
+    ui/              # shadcn/ui components and theme tokens, imported by web
     web/             # React SPA
   docs/plans/        # Planning documents
   compose.yaml       # Dev: Postgres + pgAdmin + Mailpit (+ local S3 from Phase 5); Podman first, Docker works too
