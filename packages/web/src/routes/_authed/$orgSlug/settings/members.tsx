@@ -24,7 +24,7 @@ import { UserAvatar } from "../../../../components/UserAvatar.tsx"
 import { callApi } from "../../../../lib/api.ts"
 import { meQuery } from "../../../../lib/auth.ts"
 import { errorMessage } from "../../../../lib/errors.ts"
-import { can, membersQuery, orgRolesQuery, orgsQuery } from "../../../../lib/orgs.ts"
+import { can, isOrgAdmin, membersQuery, orgRolesQuery, orgsQuery } from "../../../../lib/orgs.ts"
 import { useOrg } from "../../$orgSlug.tsx"
 
 export const Route = createFileRoute("/_authed/$orgSlug/settings/members")({
@@ -38,7 +38,7 @@ function MembersSettings() {
   const members = useQuery(membersQuery(org.id))
   const manage = can(org, "org:manage_members")
   const roles = useQuery({ ...orgRolesQuery(org.id), enabled: manage })
-  const isAdmin = org.role.id === SystemRoleIds.owner || org.role.id === SystemRoleIds.admin
+  const isAdmin = isOrgAdmin(org)
 
   const changeRole = useMutation({
     mutationFn: (input: { userId: UserId; roleId: RoleId }) =>
@@ -63,8 +63,7 @@ function MembersSettings() {
   )
 
   return (
-    <main className="max-w-3xl space-y-6 p-8">
-      <h1 className="text-2xl font-semibold">Members</h1>
+    <div className="max-w-3xl space-y-6 px-7 py-6">
       <Card className="gap-0 py-0">
         {members.isPending && <p className="p-5 text-muted-foreground">Loading…</p>}
         {members.isError && <FieldError className="p-5">{errorMessage(members.error)}</FieldError>}
@@ -130,6 +129,6 @@ function MembersSettings() {
         )}
       </Card>
       <FieldError>{changeRole.isError && errorMessage(changeRole.error)}</FieldError>
-    </main>
+    </div>
   )
 }

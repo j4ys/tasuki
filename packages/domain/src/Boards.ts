@@ -84,6 +84,12 @@ export class BoardsApi extends HttpApiGroup.make("boards")
       success: Board,
       error: NotFound
     }),
+    // Board URLs use the key (`/acme/b/WEB`), so the web app looks boards up by it.
+    HttpApiEndpoint.get("getByKey", "/orgs/:orgId/boards/by-key/:key", {
+      params: { orgId: OrgId, key: Schema.String },
+      success: Board,
+      error: NotFound
+    }),
     HttpApiEndpoint.patch("update", "/boards/:boardId", {
       params: { boardId: BoardId },
       payload: UpdateBoard,

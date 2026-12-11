@@ -13,6 +13,7 @@ export const BoardsHandlers = HttpApiBuilder.group(
       list: ({ params, query }) => boards.list(params.orgId, query.status),
       create: ({ params, payload }) => boards.create(params.orgId, payload),
       get: ({ params }) => boards.get(params.boardId),
+      getByKey: ({ params }) => boards.getByKey(params.orgId, params.key),
       update: ({ params, payload }) => boards.update(params.boardId, payload),
       archive: ({ params }) => boards.archive(params.boardId),
       restore: ({ params }) => boards.restore(params.boardId)

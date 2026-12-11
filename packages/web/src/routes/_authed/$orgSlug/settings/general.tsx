@@ -72,9 +72,7 @@ function GeneralSettings() {
   }
 
   return (
-    <main className="max-w-xl space-y-6 p-8">
-      <h1 className="text-2xl font-semibold">General</h1>
-
+    <div className="max-w-xl space-y-6 px-7 py-6">
       <Card>
         <CardContent>
           <form onSubmit={save}>
@@ -153,6 +151,6 @@ function GeneralSettings() {
           </CardContent>
         </Card>
       )}
-    </main>
+    </div>
   )
 }

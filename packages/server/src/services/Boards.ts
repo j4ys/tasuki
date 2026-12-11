@@ -51,6 +51,8 @@ export class Boards extends Context.Service<
       input: CreateBoard
     ) => Effect.Effect<Board, NotFound | Forbidden | Conflict, CurrentUser>
     readonly get: (boardId: BoardId) => Effect.Effect<Board, NotFound, CurrentUser>
+    /** A board by its key (case-insensitive), archived or not. */
+    readonly getByKey: (orgId: OrgId, key: string) => Effect.Effect<Board, NotFound, CurrentUser>
     readonly update: (
       boardId: BoardId,
       input: UpdateBoard
@@ -81,6 +83,15 @@ export class Boards extends Context.Service<
       const get = Effect.fn("Boards.get")(function* (boardId: BoardId) {
         const access = yield* authz.boardAccess(boardId)
         return toBoard(access.board, access)
+      })
+
+      const getByKey = Effect.fn("Boards.getByKey")(function* (orgId: OrgId, key: string) {
+        const [row] = yield* sql<{ id: BoardId }>`
+          SELECT id FROM boards WHERE org_id = ${orgId} AND key = ${key}
+        `.pipe(Effect.orDie)
+        if (!row) return yield* new NotFound({ message: "Board not found" })
+        // boardAccess hides boards the user can't see, so a key doesn't reveal private boards.
+        return yield* get(row.id)
       })
 
       const list = Effect.fn("Boards.list")(function* (
@@ -227,7 +238,7 @@ export class Boards extends Context.Service<
       const archive = Effect.fn("Boards.archive")((boardId: BoardId) => setArchived(boardId, true))
       const restore = Effect.fn("Boards.restore")((boardId: BoardId) => setArchived(boardId, false))
 
-      return Boards.of({ list, create, get, update, archive, restore })
+      return Boards.of({ list, create, get, getByKey, update, archive, restore })
     })
   )
 }

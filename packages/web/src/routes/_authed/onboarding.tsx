@@ -11,6 +11,7 @@ import {
 } from "@tasuki/ui/components/field"
 import { Input } from "@tasuki/ui/components/input"
 import { type FormEvent, useState } from "react"
+import { AccountMenu } from "../../components/AccountMenu.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorMessage } from "../../lib/errors.ts"
 import { orgsQuery, slugify } from "../../lib/orgs.ts"
@@ -42,6 +43,9 @@ function Onboarding() {
 
   return (
     <main className="mx-auto max-w-md p-8">
+      <div className="mb-8 w-56">
+        <AccountMenu />
+      </div>
       <h1 className="text-2xl font-semibold">Create an organization</h1>
       <p className="mt-1 text-muted-foreground">
         Organizations hold your boards and team. If you were invited to one, open the link in your
