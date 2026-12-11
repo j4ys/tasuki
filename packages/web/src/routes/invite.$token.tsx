@@ -1,8 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { PasswordMaxLength, PasswordMinLength } from "@tasuki/domain/Auth"
+import { Button } from "@tasuki/ui/components/button"
+import { Card, CardContent } from "@tasuki/ui/components/card"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel
+} from "@tasuki/ui/components/field"
+import { Input } from "@tasuki/ui/components/input"
 import { type FormEvent, useState } from "react"
-import { Button, Card, ErrorText, Field, Input } from "../components/ui.tsx"
 import { callApi } from "../lib/api.ts"
 import { authClient, meQuery, signInWithPassword } from "../lib/auth.ts"
 import { errorMessage } from "../lib/errors.ts"
@@ -43,60 +52,62 @@ function InvitePage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
-      <h1 className="text-3xl font-semibold">Tasuki</h1>
+      <h1 className="text-2xl font-semibold">Tasuki</h1>
       <Card className="mt-6">
-        {preview.isPending && <p className="text-sm text-neutral-500">Loading invitation…</p>}
-        {preview.isError && (
-          <p className="text-sm">
-            This invitation link isn't valid. It may have been replaced by a newer one or revoked.
-            Ask the person who invited you to send it again.
-          </p>
-        )}
-        {preview.data && (
-          <div className="space-y-4">
+        <CardContent>
+          {preview.isPending && <p className="text-muted-foreground">Loading invitation…</p>}
+          {preview.isError && (
             <p>
-              <strong>{preview.data.invitedBy}</strong> invited{" "}
-              <strong>{preview.data.email}</strong> to join <strong>{preview.data.orgName}</strong>{" "}
-              as {preview.data.role}.
+              This invitation link isn't valid. It may have been replaced by a newer one or revoked.
+              Ask the person who invited you to send it again.
             </p>
-
-            {preview.data.status === "expired" && (
-              <p className="text-sm text-amber-700">
-                This invitation expired on {dateFormat.format(preview.data.expiresAt)}. Ask{" "}
-                {preview.data.invitedBy} to resend it.
+          )}
+          {preview.data && (
+            <div className="space-y-4">
+              <p>
+                <strong>{preview.data.invitedBy}</strong> invited{" "}
+                <strong>{preview.data.email}</strong> to join{" "}
+                <strong>{preview.data.orgName}</strong> as {preview.data.role}.
               </p>
-            )}
-            {(preview.data.status === "accepted" || preview.data.status === "revoked") && (
-              <p className="text-sm text-neutral-600">This invitation is no longer valid.</p>
-            )}
 
-            {preview.data.status === "pending" &&
-              (me.data ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-neutral-600">Signed in as {me.data.email}.</p>
-                  <div className="flex gap-2">
-                    <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
-                      {accept.isPending ? "Joining…" : `Join ${preview.data.orgName}`}
-                    </Button>
-                    <Button variant="ghost" onClick={switchAccount}>
-                      Use another account
-                    </Button>
+              {preview.data.status === "expired" && (
+                <p className="text-amber-400">
+                  This invitation expired on {dateFormat.format(preview.data.expiresAt)}. Ask{" "}
+                  {preview.data.invitedBy} to resend it.
+                </p>
+              )}
+              {(preview.data.status === "accepted" || preview.data.status === "revoked") && (
+                <p className="text-muted-foreground">This invitation is no longer valid.</p>
+              )}
+
+              {preview.data.status === "pending" &&
+                (me.data ? (
+                  <div className="space-y-3">
+                    <p className="text-muted-foreground">Signed in as {me.data.email}.</p>
+                    <div className="flex gap-2">
+                      <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
+                        {accept.isPending ? "Joining…" : `Join ${preview.data.orgName}`}
+                      </Button>
+                      <Button variant="ghost" onClick={switchAccount}>
+                        Use another account
+                      </Button>
+                    </div>
+                    <FieldError>{accept.isError && errorMessage(accept.error)}</FieldError>
                   </div>
-                  <ErrorText>{accept.isError && errorMessage(accept.error)}</ErrorText>
-                </div>
-              ) : (
-                <SignedOutOptions
-                  token={token}
-                  email={preview.data.email}
-                  onSignedIn={async () => {
-                    await queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
-                    accept.mutate()
-                  }}
-                />
-              ))}
-            <ErrorText>{!me.data && accept.isError && errorMessage(accept.error)}</ErrorText>
-          </div>
-        )}
+                ) : (
+                  <SignedOutOptions
+                    token={token}
+                    email={preview.data.email}
+                    onSignedIn={async () => {
+                      await queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
+                      accept.mutate()
+                    }}
+                  />
+                ))}
+              <FieldError>{!me.data && accept.isError && errorMessage(accept.error)}</FieldError>
+            </div>
+          )}
+        </CardContent>
       </Card>
     </main>
   )
@@ -150,13 +161,11 @@ function SignedOutOptions({
   if (!creating) {
     return (
       <div className="flex flex-wrap gap-2">
-        <Link
-          to="/login"
-          search={{ redirect: `/invite/${token}` }}
-          className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
-        >
-          Sign in to accept
-        </Link>
+        <Button asChild>
+          <Link to="/login" search={{ redirect: `/invite/${token}` }}>
+            Sign in to accept
+          </Link>
+        </Button>
         <Button variant="secondary" onClick={() => setCreating(true)}>
           Create an account with a password
         </Button>
@@ -165,52 +174,62 @@ function SignedOutOptions({
   }
 
   return (
-    <form onSubmit={createAccount} className="space-y-3 border-t border-neutral-200 pt-4">
-      <p className="text-sm text-neutral-600">
-        Your account will use <strong>{email}</strong>. You can sign in with your username or this
-        email.
-      </p>
-      <Field label="Your name">
-        <Input
-          value={name}
-          required
-          maxLength={80}
-          autoComplete="name"
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Field>
-      <Field label="Username" hint="3–30 letters, numbers, underscores or dots.">
-        <Input
-          value={username}
-          required
-          minLength={3}
-          maxLength={30}
-          pattern="[a-zA-Z0-9_.]+"
-          autoComplete="username"
-          onChange={(e) => setUsername(e.target.value)}
-        />
-      </Field>
-      <Field label="Password" hint={`At least ${PasswordMinLength} characters.`}>
-        <Input
-          type="password"
-          value={password}
-          required
-          minLength={PasswordMinLength}
-          maxLength={PasswordMaxLength}
-          autoComplete="new-password"
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </Field>
-      <ErrorText>{error}</ErrorText>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Creating account…" : "Create account and join"}
-        </Button>
-        <Button variant="ghost" onClick={() => setCreating(false)}>
-          Back
-        </Button>
-      </div>
+    <form onSubmit={createAccount} className="border-t pt-4">
+      <FieldGroup>
+        <p className="text-muted-foreground">
+          Your account will use <strong className="text-foreground">{email}</strong>. You can sign
+          in with your username or this email.
+        </p>
+        <Field>
+          <FieldLabel htmlFor="name">Your name</FieldLabel>
+          <Input
+            id="name"
+            value={name}
+            required
+            maxLength={80}
+            autoComplete="name"
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="username">Username</FieldLabel>
+          <Input
+            id="username"
+            value={username}
+            required
+            minLength={3}
+            maxLength={30}
+            pattern="[a-zA-Z0-9_.]+"
+            autoComplete="username"
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <FieldDescription>3–30 letters, numbers, underscores or dots.</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <Input
+            id="password"
+            type="password"
+            value={password}
+            required
+            minLength={PasswordMinLength}
+            maxLength={PasswordMaxLength}
+            autoComplete="new-password"
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <FieldDescription>At least {PasswordMinLength} characters.</FieldDescription>
+        </Field>
+        <FieldError>{error}</FieldError>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={pending}>
+            {pending ? "Creating account…" : "Create account and join"}
+          </Button>
+          <Button variant="ghost" onClick={() => setCreating(false)}>
+            Back
+          </Button>
+        </div>
+      </FieldGroup>
     </form>
   )
 }

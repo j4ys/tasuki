@@ -1,7 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Button } from "@tasuki/ui/components/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from "@tasuki/ui/components/card"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel
+} from "@tasuki/ui/components/field"
+import { Input } from "@tasuki/ui/components/input"
 import { type FormEvent, useState } from "react"
-import { Button, Card, ErrorText, Field, Input } from "../../../../components/ui.tsx"
 import { callApi } from "../../../../lib/api.ts"
 import { errorMessage } from "../../../../lib/errors.ts"
 import { can, orgsQuery } from "../../../../lib/orgs.ts"
@@ -61,72 +76,81 @@ function GeneralSettings() {
       <h1 className="text-2xl font-semibold">General</h1>
 
       <Card>
-        <form onSubmit={save} className="space-y-4">
-          <Field label="Name">
-            <Input
-              value={name}
-              required
-              maxLength={80}
-              disabled={!editable}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field
-            label="URL"
-            hint={
-              <>
-                {window.location.origin}/{slug}. Changing it breaks existing links to this
-                organization.
-              </>
-            }
-          >
-            <Input
-              value={slug}
-              required
-              minLength={3}
-              maxLength={40}
-              pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?"
-              disabled={!editable}
-              onChange={(e) => setSlug(e.target.value.toLowerCase())}
-            />
-          </Field>
-          <ErrorText>{update.isError && errorMessage(update.error)}</ErrorText>
-          {update.isSuccess && <p className="text-sm text-green-700">Saved.</p>}
-          {editable ? (
-            <Button
-              type="submit"
-              disabled={update.isPending || (name.trim() === org.name && slug === org.slug)}
-            >
-              {update.isPending ? "Saving…" : "Save"}
-            </Button>
-          ) : (
-            <p className="text-sm text-neutral-500">Only admins can change these settings.</p>
-          )}
-        </form>
+        <CardContent>
+          <form onSubmit={save}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="org-name">Name</FieldLabel>
+                <Input
+                  id="org-name"
+                  value={name}
+                  required
+                  maxLength={80}
+                  disabled={!editable}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="org-slug">URL</FieldLabel>
+                <Input
+                  id="org-slug"
+                  value={slug}
+                  required
+                  minLength={3}
+                  maxLength={40}
+                  pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?"
+                  disabled={!editable}
+                  onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                />
+                <FieldDescription>
+                  {window.location.origin}/{slug}. Changing it breaks existing links to this
+                  organization.
+                </FieldDescription>
+              </Field>
+              <FieldError>{update.isError && errorMessage(update.error)}</FieldError>
+              {update.isSuccess && <p className="text-muted-foreground">Saved.</p>}
+              {editable ? (
+                <Button
+                  type="submit"
+                  className="self-start"
+                  disabled={update.isPending || (name.trim() === org.name && slug === org.slug)}
+                >
+                  {update.isPending ? "Saving…" : "Save"}
+                </Button>
+              ) : (
+                <p className="text-muted-foreground">Only admins can change these settings.</p>
+              )}
+            </FieldGroup>
+          </form>
+        </CardContent>
       </Card>
 
       {can(org, "org:delete") && (
-        <Card className="border-red-200">
-          <h2 className="font-medium text-red-700">Delete organization</h2>
-          <p className="mt-1 text-sm text-neutral-600">
-            Everyone loses access and pending invitations stop working. Type{" "}
-            <strong>{org.slug}</strong> to confirm.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Input
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              aria-label="Confirm organization URL"
-            />
-            <Button
-              variant="danger"
-              disabled={confirm !== org.slug || remove.isPending}
-              onClick={() => remove.mutate()}
-            >
-              Delete
-            </Button>
-          </div>
-          <ErrorText>{remove.isError && errorMessage(remove.error)}</ErrorText>
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="text-destructive">Delete organization</CardTitle>
+            <CardDescription>
+              Everyone loses access and pending invitations stop working. Type{" "}
+              <strong className="text-foreground">{org.slug}</strong> to confirm.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex gap-2">
+              <Input
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                aria-label="Confirm organization URL"
+              />
+              <Button
+                variant="destructive"
+                disabled={confirm !== org.slug || remove.isPending}
+                onClick={() => remove.mutate()}
+              >
+                Delete
+              </Button>
+            </div>
+            <FieldError>{remove.isError && errorMessage(remove.error)}</FieldError>
+          </CardContent>
         </Card>
       )}
     </main>

@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router"
 import type { AuthProvider } from "@tasuki/domain/Auth"
+import { Button } from "@tasuki/ui/components/button"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@tasuki/ui/components/field"
+import { Input } from "@tasuki/ui/components/input"
+import { Separator } from "@tasuki/ui/components/separator"
 import { type FormEvent, useState } from "react"
-import { Button, ErrorText, Field, Input } from "../components/ui.tsx"
 import {
   authClient,
   meQuery,
@@ -66,61 +69,70 @@ function Login() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center p-8">
-      <h1 className="text-3xl font-semibold">Tasuki</h1>
-      <p className="mt-1 text-neutral-500">Sign in to continue.</p>
+      <h1 className="text-2xl font-semibold">Tasuki</h1>
+      <p className="mt-1 text-muted-foreground">Sign in to continue.</p>
 
       <div className="mt-8 flex flex-col gap-3">
-        {config.isError && <p className="text-sm text-red-600">Can't reach the server.</p>}
+        {config.isError && <FieldError>Can't reach the server.</FieldError>}
         {providers.map((provider) => (
-          <button
+          <Button
             key={provider}
-            type="button"
+            variant="outline"
+            size="lg"
             disabled={pending !== null}
             onClick={() => signInSocial(provider)}
-            className="rounded-md border border-neutral-300 bg-white px-4 py-2 font-medium hover:bg-neutral-100 disabled:opacity-50"
           >
             {pending === provider ? "Redirecting…" : providerLabels[provider]}
-          </button>
+          </Button>
         ))}
 
         {providers.length > 0 && (
-          <div className="my-2 flex items-center gap-3 text-xs text-neutral-500">
-            <span className="h-px flex-1 bg-neutral-200" />
+          <div className="my-2 flex items-center gap-3 text-xs text-muted-foreground">
+            <Separator className="flex-1" />
             or
-            <span className="h-px flex-1 bg-neutral-200" />
+            <Separator className="flex-1" />
           </div>
         )}
 
-        <form onSubmit={signInPassword} className="space-y-3">
-          <Field label="Username or email">
-            <Input
-              value={login}
-              required
-              autoComplete="username"
-              onChange={(e) => setLogin(e.target.value)}
-            />
-          </Field>
-          <Field label="Password">
-            <Input
-              type="password"
-              value={password}
-              required
-              autoComplete="current-password"
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <div className="flex items-center justify-between">
-            <Button type="submit" disabled={pending !== null}>
-              {pending === "password" ? "Signing in…" : "Sign in"}
-            </Button>
-            <Link to="/forgot-password" className="text-sm text-neutral-600 underline">
-              Forgot password?
-            </Link>
-          </div>
+        <form onSubmit={signInPassword}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="login">Username or email</FieldLabel>
+              <Input
+                id="login"
+                value={login}
+                required
+                autoComplete="username"
+                onChange={(e) => setLogin(e.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                required
+                autoComplete="current-password"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+            <div className="flex items-center justify-between">
+              <Button type="submit" disabled={pending !== null}>
+                {pending === "password" ? "Signing in…" : "Sign in"}
+              </Button>
+              <Link
+                to="/forgot-password"
+                className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          </FieldGroup>
         </form>
 
-        <ErrorText>{error}</ErrorText>
-        <p className="mt-4 text-xs text-neutral-500">
+        <FieldError>{error}</FieldError>
+        <p className="mt-4 text-xs text-muted-foreground">
           Password accounts are created from an invitation link.
         </p>
       </div>

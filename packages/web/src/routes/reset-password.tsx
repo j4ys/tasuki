@@ -1,7 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { PasswordMaxLength, PasswordMinLength } from "@tasuki/domain/Auth"
+import { Button } from "@tasuki/ui/components/button"
+import { Card, CardContent } from "@tasuki/ui/components/card"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel
+} from "@tasuki/ui/components/field"
+import { Input } from "@tasuki/ui/components/input"
 import { type FormEvent, useState } from "react"
-import { Button, Card, ErrorText, Field, Input } from "../components/ui.tsx"
 import { authClient } from "../lib/auth.ts"
 
 /** Where the link in a password reset email lands (Better Auth adds `token` or `error`). */
@@ -42,51 +51,60 @@ function ResetPassword() {
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center p-8">
       <h1 className="text-2xl font-semibold">Choose a new password</h1>
       <Card className="mt-6">
-        {linkError || !token ? (
-          <p className="text-sm">
-            This reset link is invalid or has expired.{" "}
-            <Link to="/forgot-password" className="underline">
-              Request a new one
-            </Link>
-            .
-          </p>
-        ) : state === "done" ? (
-          <p className="text-sm">
-            Your password has been changed and you've been signed out everywhere.{" "}
-            <Link to="/login" search={{ redirect: "/" }} className="underline">
-              Sign in
-            </Link>
-            .
-          </p>
-        ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <Field label="New password" hint={`At least ${PasswordMinLength} characters.`}>
-              <Input
-                type="password"
-                required
-                autoFocus
-                minLength={PasswordMinLength}
-                maxLength={PasswordMaxLength}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-            <Field label="Confirm password">
-              <Input
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-              />
-            </Field>
-            <ErrorText>{error}</ErrorText>
-            <Button type="submit" disabled={state === "saving"}>
-              {state === "saving" ? "Saving…" : "Change password"}
-            </Button>
-          </form>
-        )}
+        <CardContent>
+          {linkError || !token ? (
+            <p>
+              This reset link is invalid or has expired.{" "}
+              <Link to="/forgot-password" className="underline underline-offset-4">
+                Request a new one
+              </Link>
+              .
+            </p>
+          ) : state === "done" ? (
+            <p>
+              Your password has been changed and you've been signed out everywhere.{" "}
+              <Link to="/login" search={{ redirect: "/" }} className="underline underline-offset-4">
+                Sign in
+              </Link>
+              .
+            </p>
+          ) : (
+            <form onSubmit={submit}>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="new-password">New password</FieldLabel>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    required
+                    autoFocus
+                    minLength={PasswordMinLength}
+                    maxLength={PasswordMaxLength}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <FieldDescription>At least {PasswordMinLength} characters.</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="confirm-password">Confirm password</FieldLabel>
+                  <Input
+                    id="confirm-password"
+                    type="password"
+                    required
+                    autoComplete="new-password"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                  />
+                </Field>
+                <FieldError>{error}</FieldError>
+                <Button type="submit" className="self-start" disabled={state === "saving"}>
+                  {state === "saving" ? "Saving…" : "Change password"}
+                </Button>
+              </FieldGroup>
+            </form>
+          )}
+        </CardContent>
       </Card>
     </main>
   )

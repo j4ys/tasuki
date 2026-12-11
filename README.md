@@ -17,6 +17,7 @@ See [`docs/plans/v1-implementation-plan.md`](docs/plans/v1-implementation-plan.m
 packages/
   domain/   # API definition, schemas, errors (shared)
   server/   # Effect HTTP server, migrations
+  ui/       # shadcn/ui components and the Tasuki theme (shared)
   web/      # React SPA
 ```
 
@@ -86,3 +87,14 @@ podman pod rm -f pod_tasuki   # clean up the half-created pod, then pnpm db:up a
 ## Migrations
 
 Migrations live in `packages/server/src/migrations/` and run automatically on server start. To add one, create `NNNN_name.ts` exporting an Effect as default and register it in `migrations/index.ts`. Never edit a migration that has already been applied.
+
+## UI components
+
+Components live in `packages/ui` and are added with the shadcn CLI, run from that package:
+
+```sh
+cd packages/ui
+pnpm dlx shadcn@4.24.1 add <component>
+```
+
+The web app imports them as `@tasuki/ui/components/<component>` and its stylesheet imports `@tasuki/ui/globals.css`. Theme tokens (colors, type scale, radius) are in `packages/ui/src/styles/globals.css` and come from the "Linear-inspired" foundations in the Tasuki design canvas. The app is dark-only for now. Controls are 30px tall: after adding a component, check its sizes against `button.tsx` and `input.tsx`.

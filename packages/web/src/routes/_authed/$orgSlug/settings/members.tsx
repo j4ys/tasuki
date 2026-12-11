@@ -3,7 +3,24 @@ import { createFileRoute } from "@tanstack/react-router"
 import type { UserId } from "@tasuki/domain/Auth"
 import type { RoleId } from "@tasuki/domain/Ids"
 import { SystemRoleIds } from "@tasuki/domain/Roles"
-import { Card, ErrorText } from "../../../../components/ui.tsx"
+import { Card } from "@tasuki/ui/components/card"
+import { FieldError } from "@tasuki/ui/components/field"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@tasuki/ui/components/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@tasuki/ui/components/table"
+import { UserAvatar } from "../../../../components/UserAvatar.tsx"
 import { callApi } from "../../../../lib/api.ts"
 import { meQuery } from "../../../../lib/auth.ts"
 import { errorMessage } from "../../../../lib/errors.ts"
@@ -48,60 +65,71 @@ function MembersSettings() {
   return (
     <main className="max-w-3xl space-y-6 p-8">
       <h1 className="text-2xl font-semibold">Members</h1>
-      <Card className="p-0">
-        {members.isPending && <p className="p-5 text-sm text-neutral-500">Loading…</p>}
-        {members.isError && (
-          <p className="p-5 text-sm text-red-600">{errorMessage(members.error)}</p>
+      <Card className="gap-0 py-0">
+        {members.isPending && <p className="p-5 text-muted-foreground">Loading…</p>}
+        {members.isError && <FieldError className="p-5">{errorMessage(members.error)}</FieldError>}
+        {members.data && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-5">Person</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead className="pr-5">Role</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {members.data.map((member) => {
+                const locked =
+                  member.role.id === SystemRoleIds.owner ||
+                  (member.role.id === SystemRoleIds.admin && !isAdmin)
+                return (
+                  <TableRow key={member.user.id}>
+                    <TableCell className="pl-5">
+                      <div className="flex items-center gap-2">
+                        <UserAvatar
+                          name={member.user.name}
+                          image={member.user.image}
+                          className="size-6"
+                        />
+                        <span className="font-medium">{member.user.name}</span>
+                        {member.user.id === me?.id && (
+                          <span className="text-muted-foreground">(you)</span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{member.user.email}</TableCell>
+                    <TableCell className="pr-5">
+                      {manage && !locked && roles.data ? (
+                        <Select
+                          value={member.role.id}
+                          disabled={changeRole.isPending}
+                          onValueChange={(roleId) =>
+                            changeRole.mutate({ userId: member.user.id, roleId: roleId as RoleId })
+                          }
+                        >
+                          <SelectTrigger size="sm" aria-label={`Role for ${member.user.name}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {assignable.map((role) => (
+                              <SelectItem key={role.id} value={role.id}>
+                                {role.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-muted-foreground">{member.role.name}</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         )}
-        <ul className="divide-y divide-neutral-200">
-          {members.data?.map((member) => {
-            const locked =
-              member.role.id === SystemRoleIds.owner ||
-              (member.role.id === SystemRoleIds.admin && !isAdmin)
-            return (
-              <li key={member.user.id} className="flex items-center gap-3 px-5 py-3">
-                {member.user.image ? (
-                  <img src={member.user.image} alt="" className="size-8 rounded-full" />
-                ) : (
-                  <span className="flex size-8 items-center justify-center rounded-full bg-neutral-200 text-sm font-medium">
-                    {member.user.name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {member.user.name}
-                    {member.user.id === me?.id && <span className="text-neutral-500"> (you)</span>}
-                  </p>
-                  <p className="truncate text-sm text-neutral-500">{member.user.email}</p>
-                </div>
-                {manage && !locked && roles.data ? (
-                  <select
-                    aria-label={`Role for ${member.user.name}`}
-                    value={member.role.id}
-                    disabled={changeRole.isPending}
-                    onChange={(e) =>
-                      changeRole.mutate({
-                        userId: member.user.id,
-                        roleId: e.target.value as RoleId
-                      })
-                    }
-                    className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm"
-                  >
-                    {assignable.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-sm text-neutral-600">{member.role.name}</span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
       </Card>
-      <ErrorText>{changeRole.isError && errorMessage(changeRole.error)}</ErrorText>
+      <FieldError>{changeRole.isError && errorMessage(changeRole.error)}</FieldError>
     </main>
   )
 }

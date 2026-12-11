@@ -1,7 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Button } from "@tasuki/ui/components/button"
+import { Card, CardContent } from "@tasuki/ui/components/card"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel
+} from "@tasuki/ui/components/field"
+import { Input } from "@tasuki/ui/components/input"
 import { type FormEvent, useState } from "react"
-import { Button, Card, ErrorText, Field, Input } from "../../components/ui.tsx"
 import { callApi } from "../../lib/api.ts"
 import { errorMessage } from "../../lib/errors.ts"
 import { orgsQuery, slugify } from "../../lib/orgs.ts"
@@ -34,43 +43,54 @@ function Onboarding() {
   return (
     <main className="mx-auto max-w-md p-8">
       <h1 className="text-2xl font-semibold">Create an organization</h1>
-      <p className="mt-1 text-neutral-500">
+      <p className="mt-1 text-muted-foreground">
         Organizations hold your boards and team. If you were invited to one, open the link in your
         invitation email instead.
       </p>
       <Card className="mt-6">
-        <form onSubmit={submit} className="space-y-4">
-          <Field label="Name">
-            <Input
-              value={name}
-              required
-              maxLength={80}
-              autoFocus
-              onChange={(e) => {
-                setName(e.target.value)
-                if (!slugEdited) setSlug(slugify(e.target.value))
-              }}
-            />
-          </Field>
-          <Field label="URL" hint={`${window.location.origin}/${slug || "your-org"}`}>
-            <Input
-              value={slug}
-              required
-              minLength={3}
-              maxLength={40}
-              pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?"
-              title="Lowercase letters, numbers and hyphens"
-              onChange={(e) => {
-                setSlug(e.target.value.toLowerCase())
-                setSlugEdited(true)
-              }}
-            />
-          </Field>
-          <ErrorText>{create.isError && errorMessage(create.error)}</ErrorText>
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create organization"}
-          </Button>
-        </form>
+        <CardContent>
+          <form onSubmit={submit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="org-name">Name</FieldLabel>
+                <Input
+                  id="org-name"
+                  value={name}
+                  required
+                  maxLength={80}
+                  autoFocus
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    if (!slugEdited) setSlug(slugify(e.target.value))
+                  }}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="org-slug">URL</FieldLabel>
+                <Input
+                  id="org-slug"
+                  value={slug}
+                  required
+                  minLength={3}
+                  maxLength={40}
+                  pattern="[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?"
+                  title="Lowercase letters, numbers and hyphens"
+                  onChange={(e) => {
+                    setSlug(e.target.value.toLowerCase())
+                    setSlugEdited(true)
+                  }}
+                />
+                <FieldDescription>
+                  {window.location.origin}/{slug || "your-org"}
+                </FieldDescription>
+              </Field>
+              <FieldError>{create.isError && errorMessage(create.error)}</FieldError>
+              <Button type="submit" className="self-start" disabled={create.isPending}>
+                {create.isPending ? "Creating…" : "Create organization"}
+              </Button>
+            </FieldGroup>
+          </form>
+        </CardContent>
       </Card>
     </main>
   )
