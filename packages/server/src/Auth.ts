@@ -1,11 +1,21 @@
-import { Authentication, CurrentUser, Unauthorized, User, UserId } from "@tasuki/domain/Auth"
+import {
+  Authentication,
+  CurrentUser,
+  PasswordMaxLength,
+  PasswordMinLength,
+  Unauthorized,
+  User,
+  UserId
+} from "@tasuki/domain/Auth"
 import { betterAuth } from "better-auth"
+import { username } from "better-auth/plugins"
 import { Context, Duration, Effect, Layer, Option, Redacted } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import pg from "pg"
 import { AuthConfig } from "./AuthConfig.ts"
+import { Mailer } from "./services/Mailer.ts"
 
-const makeAuth = (config: AuthConfig["Service"], pool: pg.Pool) =>
+const makeAuth = (config: AuthConfig["Service"], pool: pg.Pool, mailer: Mailer["Service"]) =>
   betterAuth({
     appName: "Tasuki",
     baseURL: config.baseUrl,
@@ -13,8 +23,39 @@ const makeAuth = (config: AuthConfig["Service"], pool: pg.Pool) =>
     secret: Redacted.value(config.secret),
     database: pool,
     trustedOrigins: [config.baseUrl],
-    // Sign-in is OAuth-only for v1.
-    emailAndPassword: { enabled: false },
+    // Password accounts sign in with a username or email. They are only
+    // created from an invitation link (see Invitations.signUp), so the public
+    // sign-up endpoint is blocked in AuthRoutes below.
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      minPasswordLength: PasswordMinLength,
+      maxPasswordLength: PasswordMaxLength,
+      revokeSessionsOnPasswordReset: true,
+      // Not awaited, so the response time doesn't reveal whether the account exists.
+      sendResetPassword: async ({ user, url }) => {
+        Effect.runFork(
+          mailer
+            .send({
+              to: user.email,
+              subject: "Reset your Tasuki password",
+              text: [
+                `Hi ${user.name},`,
+                "",
+                `Someone (hopefully you) asked to reset your Tasuki password. Choose a new one here: ${url}`,
+                "",
+                "The link expires in 1 hour. If you didn't ask for this, you can ignore this email."
+              ].join("\n")
+            })
+            .pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("Failed to send password reset email", { error })
+              )
+            )
+        )
+      }
+    },
+    plugins: [username({ schema: { user: { fields: { displayUsername: "display_username" } } } })],
     socialProviders: {
       ...Option.match(config.google, {
         onNone: () => ({}),
@@ -86,6 +127,7 @@ export class BetterAuth extends Context.Service<BetterAuth, ReturnType<typeof ma
     BetterAuth,
     Effect.gen(function* () {
       const config = yield* AuthConfig
+      const mailer = yield* Mailer
       // Better Auth talks to Postgres through its own small pool.
       const pool = yield* Effect.acquireRelease(
         Effect.sync(
@@ -98,9 +140,9 @@ export class BetterAuth extends Context.Service<BetterAuth, ReturnType<typeof ma
         ),
         (pool) => Effect.promise(() => pool.end())
       )
-      return makeAuth(config, pool)
+      return makeAuth(config, pool, mailer)
     })
-  ).pipe(Layer.provide(AuthConfig.layer))
+  )
 }
 
 /** Looks up the user for a request's session cookie. Stubbed in tests. */
@@ -160,6 +202,16 @@ export const AuthenticationLive = Layer.effect(
 export const AuthRoutes = HttpRouter.use(
   Effect.fn(function* (router) {
     const auth = yield* BetterAuth
+    // Password accounts are created through an invitation (POST
+    // /api/invitations/:token/sign-up), never by open sign-up.
+    yield* router.add("POST", "/api/auth/sign-up/email", () =>
+      Effect.succeed(
+        HttpServerResponse.jsonUnsafe(
+          { code: "SIGN_UP_DISABLED", message: "Sign-up requires an invitation" },
+          { status: 403 }
+        )
+      )
+    )
     yield* router.add("*", "/api/auth/*", (request) =>
       Effect.gen(function* () {
         const webRequest = yield* HttpServerRequest.toWeb(request)

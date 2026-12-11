@@ -1,5 +1,5 @@
 import { HttpApi, OpenApi } from "effect/http-api"
-import { InvitationPreviewApi, InvitationsApi } from "./Invitations.ts"
+import { InvitationsApi, PublicInvitationsApi } from "./Invitations.ts"
 import { MeApi } from "./Me.ts"
 import { MembersApi } from "./Members.ts"
 import { OrgsApi } from "./Orgs.ts"
@@ -17,6 +17,6 @@ export class TasukiApi extends HttpApi.make("tasuki")
   .add(MembersApi)
   .add(RolesApi)
   .add(InvitationsApi)
-  .add(InvitationPreviewApi)
+  .add(PublicInvitationsApi)
   .prefix("/api")
   .annotateMerge(OpenApi.annotations({ title: "Tasuki API" })) {}

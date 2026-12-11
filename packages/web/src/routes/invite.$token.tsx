@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import { Button, Card, ErrorText } from "../components/ui.tsx"
+import { PasswordMaxLength, PasswordMinLength } from "@tasuki/domain/Auth"
+import { type FormEvent, useState } from "react"
+import { Button, Card, ErrorText, Field, Input } from "../components/ui.tsx"
 import { callApi } from "../lib/api.ts"
-import { authClient, meQuery } from "../lib/auth.ts"
+import { authClient, meQuery, signInWithPassword } from "../lib/auth.ts"
 import { errorMessage } from "../lib/errors.ts"
 import { orgsQuery } from "../lib/orgs.ts"
 
@@ -21,7 +23,7 @@ function InvitePage() {
   const preview = useQuery({
     queryKey: ["invitation", token],
     queryFn: ({ signal }) =>
-      callApi((client) => client.invitationPreview.get({ params: { token } }), { signal }),
+      callApi((client) => client.publicInvitations.preview({ params: { token } }), { signal }),
     retry: false
   })
 
@@ -83,17 +85,132 @@ function InvitePage() {
                   <ErrorText>{accept.isError && errorMessage(accept.error)}</ErrorText>
                 </div>
               ) : (
-                <Link
-                  to="/login"
-                  search={{ redirect: `/invite/${token}` }}
-                  className="inline-block rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
-                >
-                  Sign in to accept
-                </Link>
+                <SignedOutOptions
+                  token={token}
+                  email={preview.data.email}
+                  onSignedIn={async () => {
+                    await queryClient.invalidateQueries({ queryKey: meQuery.queryKey })
+                    accept.mutate()
+                  }}
+                />
               ))}
+            <ErrorText>{!me.data && accept.isError && errorMessage(accept.error)}</ErrorText>
           </div>
         )}
       </Card>
     </main>
+  )
+}
+
+/**
+ * Not signed in: sign in with an existing account (Google, GitHub or password),
+ * or create a password account for the invited email right here.
+ */
+function SignedOutOptions({
+  token,
+  email,
+  onSignedIn
+}: {
+  readonly token: string
+  readonly email: string
+  readonly onSignedIn: () => Promise<void>
+}) {
+  const [creating, setCreating] = useState(false)
+  const [name, setName] = useState("")
+  const [username, setUsername] = useState("")
+  const [password, setPassword] = useState("")
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const createAccount = async (event: FormEvent) => {
+    event.preventDefault()
+    setPending(true)
+    setError(null)
+    try {
+      await callApi((client) =>
+        client.publicInvitations.signUp({
+          params: { token },
+          payload: { name: name.trim(), username: username.trim(), password }
+        })
+      )
+    } catch (e) {
+      setError(errorMessage(e))
+      setPending(false)
+      return
+    }
+    const failure = await signInWithPassword(username, password)
+    if (failure) {
+      setError(failure)
+      setPending(false)
+      return
+    }
+    await onSignedIn()
+  }
+
+  if (!creating) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to="/login"
+          search={{ redirect: `/invite/${token}` }}
+          className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700"
+        >
+          Sign in to accept
+        </Link>
+        <Button variant="secondary" onClick={() => setCreating(true)}>
+          Create an account with a password
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={createAccount} className="space-y-3 border-t border-neutral-200 pt-4">
+      <p className="text-sm text-neutral-600">
+        Your account will use <strong>{email}</strong>. You can sign in with your username or this
+        email.
+      </p>
+      <Field label="Your name">
+        <Input
+          value={name}
+          required
+          maxLength={80}
+          autoComplete="name"
+          autoFocus
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      <Field label="Username" hint="3–30 letters, numbers, underscores or dots.">
+        <Input
+          value={username}
+          required
+          minLength={3}
+          maxLength={30}
+          pattern="[a-zA-Z0-9_.]+"
+          autoComplete="username"
+          onChange={(e) => setUsername(e.target.value)}
+        />
+      </Field>
+      <Field label="Password" hint={`At least ${PasswordMinLength} characters.`}>
+        <Input
+          type="password"
+          value={password}
+          required
+          minLength={PasswordMinLength}
+          maxLength={PasswordMaxLength}
+          autoComplete="new-password"
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </Field>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Creating account…" : "Create account and join"}
+        </Button>
+        <Button variant="ghost" onClick={() => setCreating(false)}>
+          Back
+        </Button>
+      </div>
+    </form>
   )
 }
