@@ -18,6 +18,7 @@ import {
 } from "./Authz.ts"
 import { Roles } from "./Roles.ts"
 import { DefaultStatuses } from "./Statuses.ts"
+import { DefaultTaskTypes } from "./TaskTypes.ts"
 
 export const toBoard = (row: BoardRow, decision: BoardDecision) =>
   new Board({
@@ -131,6 +132,22 @@ export class Boards extends Context.Service<
               yield* sql`
                 INSERT INTO board_members (board_id, user_id, role_id)
                 VALUES (${board.id}, ${access.userId}, ${SystemRoleIds.boardAdmin})
+              `
+              for (const [index, type] of DefaultTaskTypes.entries()) {
+                yield* sql`
+                  INSERT INTO task_types (board_id, name, level, icon, color, position)
+                  VALUES (${board.id}, ${type.name}, ${type.level}, ${type.icon}, ${type.color}, ${index + 1})
+                `
+              }
+              // Every neighbouring pair allowed, as on boards that existed before (0008).
+              yield* sql`
+                INSERT INTO task_type_children (parent_type_id, child_type_id)
+                SELECT p.id, c.id
+                FROM task_types p
+                JOIN task_types c ON c.board_id = p.board_id
+                  AND ((p.level = 'epic' AND c.level = 'standard')
+                    OR (p.level = 'standard' AND c.level = 'subtask'))
+                WHERE p.board_id = ${board.id}
               `
               for (const [index, status] of DefaultStatuses.entries()) {
                 yield* sql`

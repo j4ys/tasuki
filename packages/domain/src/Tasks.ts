@@ -2,11 +2,8 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authentication, User, UserId } from "./Auth.ts"
 import { Forbidden, NotFound, ValidationError } from "./Errors.ts"
-import { BoardId, LabelId, StatusId, TaskId } from "./Ids.ts"
-
-/** Epics hold tasks, tasks hold subtasks; everything stays on one board. */
-export const TaskType = Schema.Literals(["epic", "task", "subtask"])
-export type TaskType = typeof TaskType.Type
+import { BoardId, LabelId, StatusId, TaskId, TaskTypeId } from "./Ids.ts"
+import { TaskLevel } from "./TaskTypes.ts"
 
 export const Priorities = ["urgent", "high", "medium", "low"] as const
 export const Priority = Schema.Literals(Priorities)
@@ -44,7 +41,8 @@ export type RichText = typeof RichText.Type
 export class TaskRef extends Schema.Class<TaskRef>("TaskRef")({
   id: TaskId,
   key: Schema.String,
-  type: TaskType,
+  level: TaskLevel,
+  typeId: TaskTypeId,
   title: Schema.String
 }) {}
 
@@ -55,7 +53,9 @@ export class TaskSummary extends Schema.Class<TaskSummary>("TaskSummary")({
   /** The board key and number, e.g. `WEB-42`. */
   key: Schema.String,
   number: Schema.Int,
-  type: TaskType,
+  /** The task's type (a board's Story, Bug, …) and that type's level. */
+  typeId: TaskTypeId,
+  level: TaskLevel,
   title: Schema.String,
   statusId: StatusId,
   priority: Priority,
@@ -84,8 +84,11 @@ export class TaskDetail extends TaskSummary.extend<TaskDetail>("TaskDetail")({
 
 export const CreateTask = Schema.Struct({
   title: TaskTitle,
-  /** Defaults to `task`, or `subtask` under a task. */
-  type: Schema.optional(TaskType),
+  /**
+   * Defaults to the board's first visible standard type, or its first
+   * subtask type under a standard task.
+   */
+  typeId: Schema.optional(TaskTypeId),
   /** Defaults to the board's first status. */
   statusId: Schema.optional(StatusId),
   parentId: Schema.optional(TaskId),
@@ -100,7 +103,8 @@ export type CreateTask = typeof CreateTask.Type
 /** `null` clears a field. */
 export const UpdateTask = Schema.Struct({
   title: Schema.optional(TaskTitle),
-  type: Schema.optional(TaskType),
+  /** May change the level (Story → Epic), if the parent and children still fit. */
+  typeId: Schema.optional(TaskTypeId),
   parentId: Schema.optional(Schema.NullOr(TaskId)),
   assigneeId: Schema.optional(Schema.NullOr(UserId)),
   priority: Schema.optional(Priority),
@@ -127,7 +131,7 @@ export const TaskFilters = {
   status: Schema.optional(StatusId),
   assignee: Schema.optional(Schema.Union([UserId, Schema.Literal("none")])),
   label: Schema.optional(LabelId),
-  type: Schema.optional(TaskType),
+  type: Schema.optional(TaskTypeId),
   q: Schema.optional(Schema.String.check(Schema.isMaxLength(200)))
 }
 

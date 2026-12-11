@@ -20,6 +20,7 @@ export const BoardPermissions = [
   "board:archive",
   "board:manage_members",
   "board:manage_statuses",
+  "board:manage_types",
   "task:create",
   "task:update",
   "task:update_own",

@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Labels, Statuses } from "../services/Statuses.ts"
 import { Tasks } from "../services/Tasks.ts"
+import { TaskTypes } from "../services/TaskTypes.ts"
 
 export const StatusesHandlers = HttpApiBuilder.group(
   TasukiApi,
@@ -33,6 +34,23 @@ export const LabelsHandlers = HttpApiBuilder.group(
   })
 )
 
+export const TaskTypesHandlers = HttpApiBuilder.group(
+  TasukiApi,
+  "taskTypes",
+  Effect.fn(function* (handlers) {
+    const types = yield* TaskTypes
+    return handlers.handleAll({
+      list: ({ params }) => types.list(params.boardId),
+      create: ({ params, payload }) => types.create(params.boardId, payload),
+      update: ({ params, payload }) => types.update(params.boardId, params.typeId, payload),
+      setChildren: ({ params, payload }) =>
+        types.setChildren(params.boardId, params.typeId, payload.childTypeIds),
+      reorder: ({ params, payload }) => types.reorder(params.boardId, payload.typeIds),
+      delete: ({ params, query }) => types.delete(params.boardId, params.typeId, query.moveTo)
+    })
+  })
+)
+
 export const TasksHandlers = HttpApiBuilder.group(
   TasukiApi,
   "tasks",
@@ -50,5 +68,10 @@ export const TasksHandlers = HttpApiBuilder.group(
   })
 )
 
-/** Handlers for statuses, labels and tasks. */
-export const TaskHandlers = [StatusesHandlers, LabelsHandlers, TasksHandlers] as const
+/** Handlers for statuses, labels, task types and tasks. */
+export const TaskHandlers = [
+  StatusesHandlers,
+  LabelsHandlers,
+  TaskTypesHandlers,
+  TasksHandlers
+] as const

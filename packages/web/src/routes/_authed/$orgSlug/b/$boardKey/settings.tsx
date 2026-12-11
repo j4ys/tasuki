@@ -49,6 +49,9 @@ import {
 import { Textarea } from "@tasuki/ui/components/textarea"
 import { ChevronLeftIcon, XIcon } from "lucide-react"
 import { type FormEvent, useState } from "react"
+import { ColumnsTab } from "../../../../../components/board-settings/ColumnsTab.tsx"
+import { LabelsTab } from "../../../../../components/board-settings/LabelsTab.tsx"
+import { TypesTab } from "../../../../../components/board-settings/TypesTab.tsx"
 import { Can } from "../../../../../components/Can.tsx"
 import { activeTabClass, PageHeader, tabClass } from "../../../../../components/PageHeader.tsx"
 import { UserAvatar } from "../../../../../components/UserAvatar.tsx"
@@ -61,11 +64,16 @@ import { membersQuery } from "../../../../../lib/orgs.ts"
 import { useOrg } from "../../../$orgSlug.tsx"
 import { useBoard } from "../$boardKey.tsx"
 
-type Tab = "general" | "members"
+type Tab = "general" | "members" | "columns" | "types" | "labels"
 
 export const Route = createFileRoute("/_authed/$orgSlug/b/$boardKey/settings")({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    search.tab === "members" ? { tab: "members" } : {},
+    search.tab === "members" ||
+    search.tab === "columns" ||
+    search.tab === "types" ||
+    search.tab === "labels"
+      ? { tab: search.tab }
+      : {},
   component: BoardSettings
 })
 
@@ -105,15 +113,18 @@ function BoardSettings() {
           <>
             {tabLink("general", "General")}
             {tabLink("members", "Members")}
+            {tabLink("columns", "Columns")}
+            {tabLink("types", "Types")}
+            {tabLink("labels", "Labels")}
           </>
         }
       />
       <div className="flex-1 overflow-auto">
-        {tab === "general" ? (
-          <GeneralTab key={board.id} org={org} board={board} />
-        ) : (
-          <MembersTab org={org} board={board} />
-        )}
+        {tab === "general" && <GeneralTab key={board.id} org={org} board={board} />}
+        {tab === "members" && <MembersTab org={org} board={board} />}
+        {tab === "columns" && <ColumnsTab board={board} />}
+        {tab === "types" && <TypesTab board={board} />}
+        {tab === "labels" && <LabelsTab board={board} />}
       </div>
     </>
   )

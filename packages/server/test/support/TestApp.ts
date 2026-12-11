@@ -77,6 +77,7 @@ export const makeClient = HttpApiTest.groups(TasukiApi, [
   "boardMembers",
   "statuses",
   "labels",
+  "taskTypes",
   "tasks"
 ])
 
