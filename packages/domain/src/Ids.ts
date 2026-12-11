@@ -14,3 +14,12 @@ export type InvitationId = typeof InvitationId.Type
 
 export const BoardId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("BoardId"))
 export type BoardId = typeof BoardId.Type
+
+export const StatusId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("StatusId"))
+export type StatusId = typeof StatusId.Type
+
+export const LabelId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("LabelId"))
+export type LabelId = typeof LabelId.Type
+
+export const TaskId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TaskId"))
+export type TaskId = typeof TaskId.Type

@@ -13,6 +13,7 @@ import { BoardHandlers } from "../../src/http/Boards.ts"
 import { MeHandlers } from "../../src/http/Me.ts"
 import { OrgHandlers } from "../../src/http/Orgs.ts"
 import { SystemHandlers } from "../../src/http/System.ts"
+import { TaskHandlers } from "../../src/http/Tasks.ts"
 import { Accounts } from "../../src/services/Accounts.ts"
 import { ServicesLive } from "../../src/services/index.ts"
 import { Mailer, TestMailbox } from "../../src/services/Mailer.ts"
@@ -49,7 +50,8 @@ export const TestApp = Layer.mergeAll(
   SystemHandlers,
   MeHandlers,
   ...OrgHandlers,
-  ...BoardHandlers
+  ...BoardHandlers,
+  ...TaskHandlers
 ).pipe(
   Layer.provideMerge(AuthenticationLive),
   Layer.provide(SessionsFromTestSession),
@@ -72,7 +74,10 @@ export const makeClient = HttpApiTest.groups(TasukiApi, [
   "invitations",
   "publicInvitations",
   "boards",
-  "boardMembers"
+  "boardMembers",
+  "statuses",
+  "labels",
+  "tasks"
 ])
 
 export const signInAs = (user: User | null) =>
