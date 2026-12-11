@@ -27,6 +27,7 @@ import { Route as AuthedOrgSlugSettingsMembersRouteImport } from './routes/_auth
 import { Route as AuthedOrgSlugSettingsRolesRouteImport } from './routes/_authed/$orgSlug/settings/roles'
 import { Route as AuthedOrgSlugTTaskKeyRouteImport } from './routes/_authed/$orgSlug/t/$taskKey'
 import { Route as AuthedOrgSlugBBoardKeyIndexRouteImport } from './routes/_authed/$orgSlug/b/$boardKey/index'
+import { Route as AuthedOrgSlugBBoardKeyNewRouteImport } from './routes/_authed/$orgSlug/b/$boardKey/new'
 import { Route as AuthedOrgSlugBBoardKeySettingsRouteImport } from './routes/_authed/$orgSlug/b/$boardKey/settings'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -124,6 +125,12 @@ const AuthedOrgSlugBBoardKeyIndexRoute =
     path: '/',
     getParentRoute: () => AuthedOrgSlugBBoardKeyRoute,
   } as any)
+const AuthedOrgSlugBBoardKeyNewRoute =
+  AuthedOrgSlugBBoardKeyNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthedOrgSlugBBoardKeyRoute,
+  } as any)
 const AuthedOrgSlugBBoardKeySettingsRoute =
   AuthedOrgSlugBBoardKeySettingsRouteImport.update({
     id: '/settings',
@@ -148,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
   '/$orgSlug/t/$taskKey': typeof AuthedOrgSlugTTaskKeyRoute
   '/$orgSlug/settings/': typeof AuthedOrgSlugSettingsIndexRoute
+  '/$orgSlug/b/$boardKey/new': typeof AuthedOrgSlugBBoardKeyNewRoute
   '/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
   '/$orgSlug/b/$boardKey/': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
   '/$orgSlug/t/$taskKey': typeof AuthedOrgSlugTTaskKeyRoute
   '/$orgSlug/settings': typeof AuthedOrgSlugSettingsIndexRoute
+  '/$orgSlug/b/$boardKey/new': typeof AuthedOrgSlugBBoardKeyNewRoute
   '/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
   '/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
@@ -187,6 +196,7 @@ export interface FileRoutesById {
   '/_authed/$orgSlug/settings/roles': typeof AuthedOrgSlugSettingsRolesRoute
   '/_authed/$orgSlug/t/$taskKey': typeof AuthedOrgSlugTTaskKeyRoute
   '/_authed/$orgSlug/settings/': typeof AuthedOrgSlugSettingsIndexRoute
+  '/_authed/$orgSlug/b/$boardKey/new': typeof AuthedOrgSlugBBoardKeyNewRoute
   '/_authed/$orgSlug/b/$boardKey/settings': typeof AuthedOrgSlugBBoardKeySettingsRoute
   '/_authed/$orgSlug/b/$boardKey/': typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/settings/roles'
     | '/$orgSlug/t/$taskKey'
     | '/$orgSlug/settings/'
+    | '/$orgSlug/b/$boardKey/new'
     | '/$orgSlug/b/$boardKey/settings'
     | '/$orgSlug/b/$boardKey/'
   fileRoutesByTo: FileRoutesByTo
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/settings/roles'
     | '/$orgSlug/t/$taskKey'
     | '/$orgSlug/settings'
+    | '/$orgSlug/b/$boardKey/new'
     | '/$orgSlug/b/$boardKey/settings'
     | '/$orgSlug/b/$boardKey'
   id:
@@ -247,6 +259,7 @@ export interface FileRouteTypes {
     | '/_authed/$orgSlug/settings/roles'
     | '/_authed/$orgSlug/t/$taskKey'
     | '/_authed/$orgSlug/settings/'
+    | '/_authed/$orgSlug/b/$boardKey/new'
     | '/_authed/$orgSlug/b/$boardKey/settings'
     | '/_authed/$orgSlug/b/$boardKey/'
   fileRoutesById: FileRoutesById
@@ -387,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgSlugBBoardKeyIndexRouteImport
       parentRoute: typeof AuthedOrgSlugBBoardKeyRoute
     }
+    '/_authed/$orgSlug/b/$boardKey/new': {
+      id: '/_authed/$orgSlug/b/$boardKey/new'
+      path: '/new'
+      fullPath: '/$orgSlug/b/$boardKey/new'
+      preLoaderRoute: typeof AuthedOrgSlugBBoardKeyNewRouteImport
+      parentRoute: typeof AuthedOrgSlugBBoardKeyRoute
+    }
     '/_authed/$orgSlug/b/$boardKey/settings': {
       id: '/_authed/$orgSlug/b/$boardKey/settings'
       path: '/settings'
@@ -419,12 +439,14 @@ const AuthedOrgSlugSettingsRouteWithChildren =
   )
 
 interface AuthedOrgSlugBBoardKeyRouteChildren {
+  AuthedOrgSlugBBoardKeyNewRoute: typeof AuthedOrgSlugBBoardKeyNewRoute
   AuthedOrgSlugBBoardKeySettingsRoute: typeof AuthedOrgSlugBBoardKeySettingsRoute
   AuthedOrgSlugBBoardKeyIndexRoute: typeof AuthedOrgSlugBBoardKeyIndexRoute
 }
 
 const AuthedOrgSlugBBoardKeyRouteChildren: AuthedOrgSlugBBoardKeyRouteChildren =
   {
+    AuthedOrgSlugBBoardKeyNewRoute: AuthedOrgSlugBBoardKeyNewRoute,
     AuthedOrgSlugBBoardKeySettingsRoute: AuthedOrgSlugBBoardKeySettingsRoute,
     AuthedOrgSlugBBoardKeyIndexRoute: AuthedOrgSlugBBoardKeyIndexRoute,
   }

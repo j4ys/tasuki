@@ -98,7 +98,7 @@ function ResetPassword() {
                   />
                 </Field>
                 <FieldError>{error}</FieldError>
-                <Button type="submit" className="self-start" disabled={state === "saving"}>
+                <Button type="submit" className="self-start" loading={state === "saving"}>
                   {state === "saving" ? "Saving…" : "Change password"}
                 </Button>
               </FieldGroup>

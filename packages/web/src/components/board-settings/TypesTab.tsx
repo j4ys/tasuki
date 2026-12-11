@@ -275,8 +275,13 @@ export function TypesTab({ board }: { readonly board: Board }) {
             onChange={setIcon}
           />
           <ColorSelect label="New type color" value={color} disabled={false} onChange={setColor} />
-          <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>
-            Add type
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!name.trim()}
+            loading={create.isPending}
+          >
+            {create.isPending ? "Adding…" : "Add type"}
           </Button>
         </form>
       )}
@@ -391,8 +396,8 @@ function DeleteTypeDialog({
         <FieldError>{remove.isError && errorMessage(remove.error)}</FieldError>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            Delete type
+          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>
+            {remove.isPending ? "Deleting…" : "Delete type"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

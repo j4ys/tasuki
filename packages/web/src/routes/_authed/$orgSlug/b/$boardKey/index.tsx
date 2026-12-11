@@ -1,27 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import type { StatusId, TaskTypeId } from "@tasuki/domain/Ids"
+import type { StatusId } from "@tasuki/domain/Ids"
 import type { TaskSummary } from "@tasuki/domain/Tasks"
-import type { TaskType } from "@tasuki/domain/TaskTypes"
 import { Badge } from "@tasuki/ui/components/badge"
 import { Button } from "@tasuki/ui/components/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@tasuki/ui/components/dialog"
 import { FieldError } from "@tasuki/ui/components/field"
-import { Input } from "@tasuki/ui/components/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@tasuki/ui/components/select"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@tasuki/ui/components/sheet"
 import {
   ArchiveIcon,
@@ -32,9 +15,8 @@ import {
   PlusIcon,
   SettingsIcon
 } from "lucide-react"
-import { type FormEvent, useMemo, useState } from "react"
+import { useMemo } from "react"
 import { Can } from "../../../../../components/Can.tsx"
-import { TaskTypeIcon } from "../../../../../components/tasks/icons.tsx"
 import { KanbanBoard } from "../../../../../components/tasks/KanbanBoard.tsx"
 import { TaskDetailView } from "../../../../../components/tasks/TaskDetailView.tsx"
 import { FilterChips, TaskFilters } from "../../../../../components/tasks/TaskFilters.tsx"
@@ -90,7 +72,6 @@ function BoardPage() {
   const typeList = taskTypes.data ?? []
   const people = useAssignableUsers(org, board)
   const actions = useTaskActions(board)
-  const [creating, setCreating] = useState(false)
 
   const restore = useMutation({
     mutationFn: () => callApi((client) => client.boards.restore({ params: { boardId: board.id } })),
@@ -208,9 +189,14 @@ function BoardPage() {
           </Button>
         )}
         {canCreate && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <PlusIcon />
-            New task
+          <Button asChild size="sm">
+            <Link
+              to="/$orgSlug/b/$boardKey/new"
+              params={{ orgSlug: org.slug, boardKey: board.key }}
+            >
+              <PlusIcon />
+              New task
+            </Link>
           </Button>
         )}
       </header>
@@ -222,8 +208,8 @@ function BoardPage() {
             This board is archived. It's read-only until it's restored.
           </span>
           <Can perm="board:archive" board={board}>
-            <Button variant="outline" disabled={restore.isPending} onClick={() => restore.mutate()}>
-              Restore board
+            <Button variant="outline" loading={restore.isPending} onClick={() => restore.mutate()}>
+              {restore.isPending ? "Restoring…" : "Restore board"}
             </Button>
           </Can>
           <FieldError className="w-full">
@@ -294,104 +280,19 @@ function BoardPage() {
               variant="panel"
               onOpenTask={openTask}
               onClose={() => openTask(undefined)}
-              onDeleted={() => openTask(undefined)}
+              onDeleted={() =>
+                void navigate({
+                  search: (prev) => {
+                    const { task: _, ...rest } = prev
+                    return rest
+                  },
+                  replace: true
+                })
+              }
             />
           )}
         </SheetContent>
       </Sheet>
-
-      <NewTaskDialog
-        open={creating}
-        onOpenChange={setCreating}
-        types={typeList}
-        onCreate={async (title, typeId) => {
-          const task = await actions.create.mutateAsync({ title, ...(typeId ? { typeId } : {}) })
-          setCreating(false)
-          openTask(task.key)
-        }}
-        error={actions.create.isError ? errorMessage(actions.create.error) : null}
-        pending={actions.create.isPending}
-      />
     </div>
-  )
-}
-
-/**
- * "New task": a title and a type, created in the first column and opened.
- * Subtask types aren't offered: subtasks are added from their parent task.
- */
-function NewTaskDialog({
-  open,
-  onOpenChange,
-  types,
-  onCreate,
-  error,
-  pending
-}: {
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly types: ReadonlyArray<TaskType>
-  readonly onCreate: (title: string, typeId: TaskTypeId | undefined) => Promise<void>
-  readonly error: string | null
-  readonly pending: boolean
-}) {
-  const [title, setTitle] = useState("")
-  const choices = types.filter((t) => !t.hidden && t.level !== "subtask")
-  // The first visible standard type is the board's default, like on the server.
-  const fallback = choices.find((t) => t.level === "standard")?.id
-  const [typeId, setTypeId] = useState<TaskTypeId | undefined>(undefined)
-  const chosen = typeId ?? fallback
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!title.trim()) return
-    await onCreate(title.trim(), chosen)
-    setTitle("")
-    setTypeId(undefined)
-  }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>New task</DialogTitle>
-            <DialogDescription>
-              It starts in the first column. Add the details next.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-2">
-            <Select value={chosen ?? ""} onValueChange={(value) => setTypeId(value as TaskTypeId)}>
-              <SelectTrigger aria-label="Type" className="w-32 shrink-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {choices.map((type) => (
-                  <SelectItem key={type.id} value={type.id}>
-                    <TaskTypeIcon type={type} />
-                    {type.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              aria-label="Title"
-              placeholder="What needs doing?"
-              required
-              maxLength={200}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
-          <FieldError>{error}</FieldError>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={pending || !title.trim()}>
-              {pending ? "Creating…" : "Create task"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }

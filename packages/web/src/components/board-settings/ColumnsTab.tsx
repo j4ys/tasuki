@@ -228,8 +228,13 @@ export function ColumnsTab({ board }: { readonly board: Board }) {
               ))}
             </SelectContent>
           </Select>
-          <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>
-            Add column
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!name.trim()}
+            loading={create.isPending}
+          >
+            {create.isPending ? "Adding…" : "Add column"}
           </Button>
         </form>
       )}
@@ -340,8 +345,8 @@ function DeleteColumnDialog({
         <FieldError>{remove.isError && errorMessage(remove.error)}</FieldError>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            Delete column
+          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>
+            {remove.isPending ? "Deleting…" : "Delete column"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

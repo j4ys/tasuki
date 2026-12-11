@@ -224,7 +224,8 @@ function GeneralTab({ org, board }: { readonly org: MyOrg; readonly board: Board
                 <Button
                   type="submit"
                   className="self-start"
-                  disabled={!dirty || update.isPending || name.trim() === ""}
+                  disabled={!dirty || name.trim() === ""}
+                  loading={update.isPending}
                 >
                   {update.isPending ? "Saving…" : "Save"}
                 </Button>
@@ -267,9 +268,9 @@ function GeneralTab({ org, board }: { readonly org: MyOrg; readonly board: Board
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <Button
                       onClick={() => setArchived.mutate(true)}
-                      disabled={setArchived.isPending}
+                      loading={setArchived.isPending}
                     >
-                      Archive board
+                      {setArchived.isPending ? "Archiving…" : "Archive board"}
                     </Button>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -277,10 +278,10 @@ function GeneralTab({ org, board }: { readonly org: MyOrg; readonly board: Board
             ) : (
               <Button
                 variant="outline"
-                disabled={setArchived.isPending}
+                loading={setArchived.isPending}
                 onClick={() => setArchived.mutate(false)}
               >
-                Restore board
+                {setArchived.isPending ? "Restoring…" : "Restore board"}
               </Button>
             )}
             <FieldError>{setArchived.isError && errorMessage(setArchived.error)}</FieldError>
@@ -388,7 +389,7 @@ function MembersTab({ org, board }: { readonly org: MyOrg; readonly board: Board
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" disabled={!userId || add.isPending}>
+          <Button type="submit" disabled={!userId} loading={add.isPending}>
             {add.isPending ? "Adding…" : "Add"}
           </Button>
         </form>

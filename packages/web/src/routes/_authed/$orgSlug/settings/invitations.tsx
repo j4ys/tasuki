@@ -149,7 +149,7 @@ function InvitationsSettings() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Button type="submit" disabled={invite.isPending}>
+              <Button type="submit" loading={invite.isPending}>
                 {invite.isPending ? "Sending…" : "Send invite"}
               </Button>
             </div>

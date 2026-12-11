@@ -49,7 +49,7 @@ function TaskPage() {
         <ChevronRightIcon className="size-3.5" />
         <span className="text-foreground tabular-nums">{taskKey.toUpperCase()}</span>
       </nav>
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-col">
         <TaskDetailView
           org={org}
           board={board}

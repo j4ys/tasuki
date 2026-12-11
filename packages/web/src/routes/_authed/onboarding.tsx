@@ -89,7 +89,7 @@ function Onboarding() {
                 </FieldDescription>
               </Field>
               <FieldError>{create.isError && errorMessage(create.error)}</FieldError>
-              <Button type="submit" className="self-start" disabled={create.isPending}>
+              <Button type="submit" className="self-start" loading={create.isPending}>
                 {create.isPending ? "Creating…" : "Create organization"}
               </Button>
             </FieldGroup>

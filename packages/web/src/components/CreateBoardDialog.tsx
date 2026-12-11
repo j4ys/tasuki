@@ -166,7 +166,7 @@ export function CreateBoardDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" loading={create.isPending}>
               {create.isPending ? "Creating…" : "Create board"}
             </Button>
           </DialogFooter>

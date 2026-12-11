@@ -4,8 +4,8 @@ import type { TaskSummary } from "@tasuki/domain/Tasks"
 import type { TaskType } from "@tasuki/domain/TaskTypes"
 import { Button } from "@tasuki/ui/components/button"
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
-import { useState } from "react"
-import { dueInfo } from "../../lib/tasks.ts"
+import { type CSSProperties, useState } from "react"
+import { colorStyles, dueInfo } from "../../lib/tasks.ts"
 import { UserAvatar } from "../UserAvatar.tsx"
 import { ColorDot, PriorityIcon, StatusIcon, TaskTypeIcon } from "./icons.tsx"
 
@@ -104,21 +104,30 @@ export function TaskList({
             {open &&
               rows.map((task) => {
                 const due = task.dueDate ? dueInfo(task.dueDate, status.category) : null
+                const type = types.get(task.typeId)
+                const isSelected = task.id === selectedId
+                const rowStyle: CSSProperties | undefined = type
+                  ? ({ "--type-dot": colorStyles[type.color].dot } as CSSProperties)
+                  : undefined
                 return (
                   <button
                     key={task.id}
                     type="button"
+                    data-selected={isSelected ? "true" : undefined}
+                    style={rowStyle}
                     onClick={() => onOpen(task)}
-                    className={`grid h-10 w-full grid-cols-[32px_minmax(0,1fr)_minmax(0,160px)_110px_36px] items-center gap-2 border-b px-3 text-left hover:bg-accent ${task.id === selectedId ? "bg-selected" : ""}`}
+                    className={`grid h-10 w-full grid-cols-[32px_minmax(0,1fr)_minmax(0,160px)_110px_36px] items-center gap-2 border-b px-3 text-left transition-colors ${
+                      type
+                        ? "task-row-tinted"
+                        : `hover:bg-accent ${isSelected ? "bg-selected" : ""}`
+                    }`}
                   >
                     <PriorityIcon priority={task.priority} />
                     <span className="flex min-w-0 items-center gap-2">
+                      <TaskTypeIcon type={type} />
                       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                         {task.key}
                       </span>
-                      {types.get(task.typeId)?.icon !== "task" && (
-                        <TaskTypeIcon type={types.get(task.typeId)} />
-                      )}
                       <span
                         className={`truncate font-medium ${status.category === "done" ? "text-muted-foreground" : ""}`}
                       >

@@ -79,10 +79,17 @@ export function KanbanBoard(props: KanbanProps) {
   const { statuses, tasks, types, labels } = props
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
   const settled = useMemo(() => group(statuses, tasks), [statuses, tasks])
-  // While dragging, the columns as the drag has rearranged them so far.
-  const [dragColumns, setDragColumns] = useState<Columns | null>(null)
+  // While dragging (and until the optimistic `tasks` update lands after drop),
+  // keep the columns as the drag arranged them so the drop animation settles
+  // into the new column instead of bouncing back to the old one.
+  const [drag, setDrag] = useState<{
+    readonly columns: Columns
+    readonly baseTasks: ReadonlyArray<TaskSummary>
+  } | null>(null)
   const [activeId, setActiveId] = useState<TaskId | null>(null)
-  const columns = dragColumns ?? settled
+  const activeDragColumns =
+    drag && (activeId !== null || drag.baseTasks === tasks) ? drag.columns : null
+  const columns = activeDragColumns ?? settled
   const statusName = (id: string) => statuses.find((s) => s.id === id)?.name ?? ""
 
   const sensors = useSensors(
@@ -99,34 +106,42 @@ export function KanbanBoard(props: KanbanProps) {
 
   const onDragStart = ({ active }: DragStartEvent) => {
     setActiveId(active.id as TaskId)
-    setDragColumns(settled)
+    setDrag({ columns: settled, baseTasks: tasks })
   }
 
   // Moving over another column takes the card into it right away, so the
   // columns make room while dragging.
   const onDragOver = ({ active, over }: DragOverEvent) => {
-    if (!over || !dragColumns) return
-    const from = columnOf(String(active.id), dragColumns)
-    const to = columnOf(String(over.id), dragColumns)
+    if (!over || !activeDragColumns) return
+    const from = columnOf(String(active.id), activeDragColumns)
+    const to = columnOf(String(over.id), activeDragColumns)
     if (!from || !to || from === to) return
-    const target = dragColumns[to] ?? []
+    const target = activeDragColumns[to] ?? []
     const overIndex = target.indexOf(over.id as TaskId)
     const index = overIndex === -1 ? target.length : overIndex
-    setDragColumns({
-      ...dragColumns,
-      [from]: (dragColumns[from] ?? []).filter((id) => id !== active.id),
-      [to]: [...target.slice(0, index), active.id as TaskId, ...target.slice(index)]
+    setDrag({
+      baseTasks: tasks,
+      columns: {
+        ...activeDragColumns,
+        [from]: (activeDragColumns[from] ?? []).filter((id) => id !== active.id),
+        [to]: [...target.slice(0, index), active.id as TaskId, ...target.slice(index)]
+      }
     })
   }
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    const current = dragColumns
+    const current = activeDragColumns
     setActiveId(null)
-    setDragColumns(null)
-    if (!over || !current) return
+    if (!over || !current) {
+      setDrag(null)
+      return
+    }
     const taskId = active.id as TaskId
     const to = columnOf(String(over.id), current)
-    if (!to) return
+    if (!to) {
+      setDrag(null)
+      return
+    }
     let column = current[to] ?? []
     const overIndex = column.indexOf(over.id as TaskId)
     const fromIndex = column.indexOf(taskId)
@@ -135,9 +150,16 @@ export function KanbanBoard(props: KanbanProps) {
     }
     const index = column.indexOf(taskId)
     const task = byId.get(taskId)
-    if (!task || index === -1) return
+    if (!task || index === -1) {
+      setDrag(null)
+      return
+    }
     const unchanged = task.statusId === to && (settled[to] ?? []).indexOf(taskId) === index
-    if (unchanged) return
+    if (unchanged) {
+      setDrag(null)
+      return
+    }
+    setDrag({ columns: { ...current, [to]: column }, baseTasks: tasks })
     const target = dropTarget(column, index) as { after?: TaskId; before?: TaskId }
     props.onMove({ taskId, statusId: to as StatusId, ...target })
   }
@@ -166,7 +188,7 @@ export function KanbanBoard(props: KanbanProps) {
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         setActiveId(null)
-        setDragColumns(null)
+        setDrag(null)
       }}
     >
       <div className="grid min-h-0 flex-1 auto-cols-[minmax(260px,1fr)] grid-flow-col gap-2.5 overflow-x-auto p-3.5">

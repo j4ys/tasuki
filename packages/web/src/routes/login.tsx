@@ -80,6 +80,7 @@ function Login() {
             variant="outline"
             size="lg"
             disabled={pending !== null}
+            loading={pending === provider}
             onClick={() => signInSocial(provider)}
           >
             {pending === provider ? "Redirecting…" : providerLabels[provider]}
@@ -118,7 +119,7 @@ function Login() {
               />
             </Field>
             <div className="flex items-center justify-between">
-              <Button type="submit" disabled={pending !== null}>
+              <Button type="submit" disabled={pending !== null} loading={pending === "password"}>
                 {pending === "password" ? "Signing in…" : "Sign in"}
               </Button>
               <Link

@@ -2,8 +2,8 @@ import type { Label, StatusCategory } from "@tasuki/domain/Statuses"
 import type { TaskSummary } from "@tasuki/domain/Tasks"
 import type { TaskType } from "@tasuki/domain/TaskTypes"
 import { GitBranchIcon } from "lucide-react"
-import type { HTMLAttributes, Ref } from "react"
-import { dueInfo } from "../../lib/tasks.ts"
+import type { CSSProperties, HTMLAttributes, Ref } from "react"
+import { colorStyles, dueInfo } from "../../lib/tasks.ts"
 import { UserAvatar } from "../UserAvatar.tsx"
 import { ColorDot, PriorityIcon, TaskTypeIcon } from "./icons.tsx"
 
@@ -16,6 +16,8 @@ export function TaskCard({
   selected = false,
   dragging = false,
   ref,
+  className = "",
+  style,
   ...props
 }: {
   readonly task: TaskSummary
@@ -29,18 +31,26 @@ export function TaskCard({
   const due = task.dueDate && category !== "done" ? dueInfo(task.dueDate, category) : null
   const taskLabels = task.labelIds.flatMap((id) => labels.get(id) ?? [])
   const type = types.get(task.typeId)
+  const tintStyle: CSSProperties | undefined = type
+    ? ({ ...style, "--type-dot": colorStyles[type.color].dot } as CSSProperties)
+    : style
   return (
     <article
       ref={ref}
       aria-label={`${task.key} ${task.title}`}
+      data-selected={selected ? "true" : undefined}
       {...props}
-      className={`flex cursor-pointer flex-col gap-2 rounded-lg bg-card px-3.5 pt-3 pb-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring ${selected ? "bg-selected shadow-[inset_0_0_0_1px_var(--primary)]" : ""} ${dragging ? "opacity-40" : ""}`}
+      style={tintStyle}
+      className={`flex cursor-pointer flex-col gap-2 rounded-lg px-3.5 pt-3 pb-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        type
+          ? "task-card-tinted"
+          : `border border-transparent bg-card hover:bg-accent ${selected ? "bg-selected shadow-[inset_0_0_0_1px_var(--primary)]" : ""}`
+      } ${dragging ? "opacity-40" : ""} ${className}`}
     >
       <div className="flex min-h-5 items-center gap-1.5 text-muted-foreground">
-        <span className="text-xs tabular-nums">{task.key}</span>
-        {/* Plain tasks go without an icon, as in the design; every other type shows one. */}
-        {type && type.icon !== "task" && <TaskTypeIcon type={type} />}
-        <span className="ml-auto flex">
+        <TaskTypeIcon type={type} />
+        <span className="shrink-0 text-xs tabular-nums">{task.key}</span>
+        <span className="ml-auto flex shrink-0">
           {task.assignee ? (
             <span title={task.assignee.name}>
               <UserAvatar

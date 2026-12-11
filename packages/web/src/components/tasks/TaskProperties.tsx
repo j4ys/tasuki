@@ -16,7 +16,7 @@ import { Input } from "@tasuki/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@tasuki/ui/components/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@tasuki/ui/components/select"
 import { CalendarIcon, CheckIcon, PlusIcon, TagIcon } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type CSSProperties, type ReactNode, useState } from "react"
 import { colorStyles, dueInfo, priorityStyles } from "../../lib/tasks.ts"
 import { UserAvatar } from "../UserAvatar.tsx"
 import { ColorDot, PriorityIcon, StatusIcon, TaskTypeIcon } from "./icons.tsx"
@@ -31,6 +31,7 @@ function SelectPill<T extends string>({
   disabled,
   onChange,
   display,
+  style,
   children
 }: {
   readonly label: string
@@ -38,12 +39,14 @@ function SelectPill<T extends string>({
   readonly disabled: boolean
   readonly onChange: (value: T) => void
   readonly display: ReactNode
+  readonly style?: CSSProperties | undefined
   readonly children: ReactNode
 }) {
   return (
     <Select value={value} disabled={disabled} onValueChange={(v) => onChange(v as T)}>
       <SelectTrigger
         aria-label={label}
+        style={style}
         className={`${pillClass} h-7 w-auto shadow-none data-[size=default]:h-7 dark:bg-transparent [&>svg:last-child]:hidden`}
       >
         {display}
@@ -143,15 +146,24 @@ export function TypePill({
   readonly onChange: (typeId: TaskTypeId) => void
 }) {
   const current = types.find((t) => t.id === value)
+  const palette = current ? colorStyles[current.color] : undefined
+  const pillStyle: CSSProperties | undefined = palette
+    ? {
+        backgroundColor: palette.bg,
+        borderColor: `color-mix(in srgb, ${palette.dot} 40%, transparent)`,
+        color: palette.fg
+      }
+    : undefined
   return (
     <SelectPill
       label="Type"
       value={value}
       disabled={disabled}
       onChange={onChange}
+      style={pillStyle}
       display={
         <>
-          <TaskTypeIcon type={current} />
+          <TaskTypeIcon type={current} decorative />
           {current?.name ?? "Type"}
         </>
       }
@@ -160,7 +172,7 @@ export function TypePill({
         .filter((t) => t.id === value || choices.some((c) => c.id === t.id))
         .map((type) => (
           <SelectItem key={type.id} value={type.id}>
-            <TaskTypeIcon type={type} />
+            <TaskTypeIcon type={type} decorative />
             {type.name}
           </SelectItem>
         ))}
