@@ -148,6 +148,10 @@ type Resolver = (ctx: AuthzContext) => Effect.Effect<Decision | null, never, Dep
 - `task:update_own` allows editing tasks where the user is the reporter or the assignee.
 - List queries filter by visibility in SQL. Data the user can't see is never fetched.
 - Results are cached per request (`Effect.cached` / request-scoped `Ref`).
+- The steps are pure functions over facts loaded in one query (`resolveBoardAccess` in `services/Authz.ts`), so the table-driven tests need no database.
+- Board Admin always gets the whole board catalog, like Owner and Admin at org level, so new board permissions need no data migration.
+- An archived board keeps only `board:view` and `board:archive` (to restore it) for everyone.
+- Custom roles: board roles must include `board:view`, and org roles can't include `org:delete`, which stays with the owner.
 
 ### 5.4 Extension point: per-user overrides (post-v1)
 
@@ -155,7 +159,7 @@ Add the table `permission_overrides (board_id, user_id, permission, effect: 'all
 
 ### 5.5 Frontend
 
-- `GET /orgs/:orgId/me` and `GET /boards/:boardId/me` return the current user's effective permissions.
+- Org and board responses (`MyOrg`, `Board`) include the current user's effective permissions, so no separate `me` endpoints are needed.
 - `<Can perm="task:delete">` and `useCan()` hide or disable controls.
 - The UI only reflects permissions. The server enforces every check.
 

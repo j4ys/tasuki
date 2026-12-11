@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto"
 import { CurrentUser, type UserId } from "@tasuki/domain/Auth"
-import { Conflict, Forbidden, NotFound } from "@tasuki/domain/Errors"
-import type { InvitationId, OrgId, RoleId } from "@tasuki/domain/Ids"
+import { Conflict, Forbidden, NotFound, ValidationError } from "@tasuki/domain/Errors"
+import type { BoardId, InvitationId, OrgId, RoleId } from "@tasuki/domain/Ids"
 import {
+  type BoardGrant,
   type CreateInvitation,
   Invitation,
+  InvitationBoard,
   InvitationEmailMismatch,
   InvitationExpired,
   InvitationLink,
@@ -48,6 +50,14 @@ interface InvitationRow {
   readonly acceptedAt: Date | null
   readonly acceptedBy: UserId | null
   readonly revokedAt: Date | null
+  /** Live boards from the invitation's grants, built by `select`. */
+  readonly boards: ReadonlyArray<{
+    readonly id: BoardId
+    readonly name: string
+    readonly key: string
+    readonly roleId: RoleId
+    readonly roleName: string
+  }>
 }
 
 const toInvitation = (row: InvitationRow) =>
@@ -55,6 +65,15 @@ const toInvitation = (row: InvitationRow) =>
     id: row.id,
     email: row.email,
     role: new RoleRef({ id: row.roleId, name: row.roleName }),
+    boards: row.boards.map(
+      (board) =>
+        new InvitationBoard({
+          id: board.id,
+          name: board.name,
+          key: board.key,
+          role: new RoleRef({ id: board.roleId, name: board.roleName })
+        })
+    ),
     invitedBy: new InvitedBy({ name: row.inviterName, email: row.inviterEmail }),
     createdAt: row.createdAt,
     expiresAt: row.expiresAt
@@ -79,7 +98,11 @@ export class Invitations extends Context.Service<
     readonly create: (
       orgId: OrgId,
       input: CreateInvitation
-    ) => Effect.Effect<InvitationLink, NotFound | Forbidden | Conflict, CurrentUser>
+    ) => Effect.Effect<
+      InvitationLink,
+      NotFound | Forbidden | Conflict | ValidationError,
+      CurrentUser
+    >
     /** Issues a new link (the old one stops working) and restarts the expiry. */
     readonly resend: (
       orgId: OrgId,
@@ -122,7 +145,15 @@ export class Invitations extends Context.Service<
         SELECT i.id, i.org_id, o.name AS org_name, i.email,
                r.id AS role_id, r.name AS role_name,
                u.name AS inviter_name, u.email AS inviter_email,
-               i.created_at, i.expires_at, i.accepted_at, i.accepted_by, i.revoked_at
+               i.created_at, i.expires_at, i.accepted_at, i.accepted_by, i.revoked_at,
+               COALESCE((
+                 SELECT json_agg(json_build_object(
+                   'id', b.id, 'name', b.name, 'key', b.key, 'roleId', gr.id, 'roleName', gr.name
+                 ) ORDER BY lower(b.name))
+                 FROM jsonb_to_recordset(i.board_grants) AS g("boardId" uuid, "roleId" uuid)
+                 JOIN boards b ON b.id = g."boardId" AND b.archived_at IS NULL
+                 JOIN roles gr ON gr.id = g."roleId"
+               ), '[]') AS boards
         FROM invitations i
         JOIN organizations o ON o.id = i.org_id AND o.deleted_at IS NULL
         JOIN roles r ON r.id = i.role_id
@@ -176,6 +207,24 @@ export class Invitations extends Context.Service<
           if (Option.isNone(role)) return yield* new NotFound({ message: "Role not found" })
         })
 
+      /**
+       * The inviter must be able to manage each board's members, and each role
+       * must be a board role of this org. Unknown or hidden boards are NotFound.
+       */
+      const checkBoardGrants = (orgId: OrgId, grants: ReadonlyArray<BoardGrant>) =>
+        Effect.gen(function* () {
+          const ids = grants.map((grant) => grant.boardId)
+          if (new Set(ids).size !== ids.length) {
+            return yield* new ValidationError({ message: "Each board can only be listed once." })
+          }
+          for (const grant of grants) {
+            const access = yield* authz.requireBoard(grant.boardId, "board:manage_members")
+            if (access.orgId !== orgId) return yield* new NotFound({ message: "Board not found" })
+            const role = yield* roles.find(orgId, grant.roleId, "board")
+            if (Option.isNone(role)) return yield* new NotFound({ message: "Role not found" })
+          }
+        })
+
       const list = Effect.fn("Invitations.list")(function* (orgId: OrgId) {
         yield* authz.requireOrg(orgId, "org:invite")
         const rows = yield* sql<InvitationRow>`
@@ -192,6 +241,8 @@ export class Invitations extends Context.Service<
       ) {
         const access = yield* authz.requireOrg(orgId, "org:invite")
         yield* checkGrantable(access, input.roleId)
+        const grants = input.boards ?? []
+        yield* checkBoardGrants(orgId, grants)
         const email = input.email.trim()
         const { token, hash } = newToken()
 
@@ -222,8 +273,10 @@ export class Invitations extends Context.Service<
               }
 
               const [row] = yield* sql<{ id: InvitationId }>`
-                INSERT INTO invitations (org_id, email, role_id, token_hash, invited_by, expires_at)
-                VALUES (${orgId}, ${email}, ${input.roleId}, ${hash}, ${access.userId},
+                INSERT INTO invitations
+                  (org_id, email, role_id, board_grants, token_hash, invited_by, expires_at)
+                VALUES (${orgId}, ${email}, ${input.roleId}, ${JSON.stringify(grants)}::jsonb,
+                        ${hash}, ${access.userId},
                         now() + make_interval(days => ${InvitationTtlDays}))
                 RETURNING id
               `
@@ -234,7 +287,7 @@ export class Invitations extends Context.Service<
                 entityType: "invitation",
                 entityId: row.id,
                 action: "invitation.created",
-                diff: { email, roleId: input.roleId }
+                diff: { email, roleId: input.roleId, boards: grants }
               })
               return row.id
             })
@@ -373,6 +426,20 @@ export class Invitations extends Context.Service<
                 ON CONFLICT (org_id, user_id) DO NOTHING
                 RETURNING user_id
               `
+              // Board grants apply to live boards in the org with roles that still exist.
+              // Someone already on a board keeps their role there.
+              const boards = yield* sql`
+                INSERT INTO board_members (board_id, user_id, role_id)
+                SELECT b.id, ${user.id}, r.id
+                FROM invitations i
+                CROSS JOIN jsonb_to_recordset(i.board_grants) AS g("boardId" uuid, "roleId" uuid)
+                JOIN boards b ON b.id = g."boardId" AND b.org_id = i.org_id AND b.archived_at IS NULL
+                JOIN roles r ON r.id = g."roleId" AND r.scope = 'board'
+                  AND (r.org_id IS NULL OR r.org_id = i.org_id)
+                WHERE i.id = ${row.id}
+                ON CONFLICT (board_id, user_id) DO NOTHING
+                RETURNING board_id
+              `
               yield* sql`
                 UPDATE invitations SET accepted_at = now(), accepted_by = ${user.id}
                 WHERE id = ${row.id}
@@ -383,7 +450,12 @@ export class Invitations extends Context.Service<
                 entityType: "invitation",
                 entityId: row.id,
                 action: "invitation.accepted",
-                diff: { email: row.email, role: row.roleName, joined: joined.length > 0 }
+                diff: {
+                  email: row.email,
+                  role: row.roleName,
+                  joined: joined.length > 0,
+                  boardsJoined: boards.length
+                }
               })
               return row.orgId
             })

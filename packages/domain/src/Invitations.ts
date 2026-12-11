@@ -1,8 +1,8 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authentication, Password, Username } from "./Auth.ts"
-import { Conflict, Forbidden, NotFound } from "./Errors.ts"
-import { InvitationId, OrgId, RoleId } from "./Ids.ts"
+import { Conflict, Forbidden, NotFound, ValidationError } from "./Errors.ts"
+import { BoardId, InvitationId, OrgId, RoleId } from "./Ids.ts"
 import { MyOrg } from "./Orgs.ts"
 import { RoleRef } from "./Roles.ts"
 
@@ -32,19 +32,36 @@ export class InvitedBy extends Schema.Class<InvitedBy>("InvitedBy")({
   email: Schema.String
 }) {}
 
+/** A board the invitee is added to on accepting, and their role there. */
+export class InvitationBoard extends Schema.Class<InvitationBoard>("InvitationBoard")({
+  id: BoardId,
+  name: Schema.String,
+  key: Schema.String,
+  role: RoleRef
+}) {}
+
 /** A pending invitation, as shown to org admins. */
 export class Invitation extends Schema.Class<Invitation>("Invitation")({
   id: InvitationId,
   email: Schema.String,
   role: RoleRef,
+  boards: Schema.Array(InvitationBoard),
   invitedBy: InvitedBy,
   createdAt: Schema.Date,
   expiresAt: Schema.Date
 }) {}
 
+export const BoardGrant = Schema.Struct({
+  boardId: BoardId,
+  roleId: RoleId
+})
+export type BoardGrant = typeof BoardGrant.Type
+
 export const CreateInvitation = Schema.Struct({
   email: Email,
-  roleId: RoleId
+  roleId: RoleId,
+  /** Boards to add the invitee to on accepting. The inviter must manage each board's members. */
+  boards: Schema.optional(Schema.Array(BoardGrant))
 })
 export type CreateInvitation = typeof CreateInvitation.Type
 
@@ -94,7 +111,7 @@ export class InvitationsApi extends HttpApiGroup.make("invitations")
       params: { orgId: OrgId },
       payload: CreateInvitation,
       success: InvitationLink,
-      error: [NotFound, Forbidden, Conflict]
+      error: [NotFound, Forbidden, Conflict, ValidationError]
     }),
     HttpApiEndpoint.post("resend", "/orgs/:orgId/invitations/:invitationId/resend", {
       params: { orgId: OrgId, invitationId: InvitationId },

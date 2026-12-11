@@ -11,3 +11,6 @@ export type RoleId = typeof RoleId.Type
 
 export const InvitationId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("InvitationId"))
 export type InvitationId = typeof InvitationId.Type
+
+export const BoardId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("BoardId"))
+export type BoardId = typeof BoardId.Type
