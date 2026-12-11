@@ -17,6 +17,7 @@ import {
   visibleTo
 } from "./Authz.ts"
 import { Roles } from "./Roles.ts"
+import { DefaultStatuses } from "./Statuses.ts"
 
 export const toBoard = (row: BoardRow, decision: BoardDecision) =>
   new Board({
@@ -131,6 +132,12 @@ export class Boards extends Context.Service<
                 INSERT INTO board_members (board_id, user_id, role_id)
                 VALUES (${board.id}, ${access.userId}, ${SystemRoleIds.boardAdmin})
               `
+              for (const [index, status] of DefaultStatuses.entries()) {
+                yield* sql`
+                  INSERT INTO statuses (board_id, name, category, color, position)
+                  VALUES (${board.id}, ${status.name}, ${status.category}, ${status.color}, ${index + 1})
+                `
+              }
               yield* audit.log({
                 orgId,
                 boardId: board.id,

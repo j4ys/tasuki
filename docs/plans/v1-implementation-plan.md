@@ -98,7 +98,11 @@ Tables are created by our own migration (`0002_auth`) and mapped to snake_case c
 - Task keys (`WEB-42`) come from `boards.next_task_number`, incremented inside the task-insert transaction with `UPDATE … RETURNING`.
 - Hierarchy depth: an epic contains tasks, and a task contains subtasks. All items stay within one board. The service layer enforces this and a trigger backs it up.
 - Each board must keep at least one status per category. Deleting a status requires choosing a status to move its tasks to.
-- Card ordering uses fractional indexing (`position text`), so a move updates one row.
+- Card ordering uses fractional indexing (`position text COLLATE "C"`, since keys compare byte-wise), so a move updates one row. The client says where a card goes (column, and the card it goes after or before) and the server computes the key.
+- New boards start with the columns Backlog, Ready (to do), In progress, In review (in progress) and Done.
+- Status and label colors come from a fixed palette (`Colors` in `domain/Statuses.ts`) that the web app maps to the design's color pairs.
+- Labels: anyone who can edit tasks can create them while tagging. Renaming, recoloring and deleting them needs `board:update`.
+- Deleting a task deletes its subtasks. Deleting an epic keeps its tasks and clears their parent.
 - Indexes:
   - `activity_log (org_id, created_at desc)` and `(board_id, created_at desc)`
   - `notifications (user_id, read_at, created_at desc)`
@@ -204,7 +208,7 @@ Http:     HttpApiBuilder groups → handlers call services
 | `invitations` | create, list pending, resend, revoke, preview by token, accept |
 | `boards` | list (visible), create, get, update, archive/restore, members CRUD, `me` permissions |
 | `statuses` | list, create, update, reorder, delete (with a status to move its tasks to) |
-| `tasks` | list (filters: status, assignee, label, type, text), get by key, create, update, move, delete, children |
+| `tasks` | list (filters: status, assignee, label, type, text), get by id or by board and number, create, update, move, delete (a task's detail includes its children) |
 | `labels` | CRUD |
 | `comments` | list, create, edit, delete |
 | `attachments` | request upload URL, confirm upload, list, get download URL, delete |

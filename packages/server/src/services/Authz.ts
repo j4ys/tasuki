@@ -224,6 +224,11 @@ export class Authz extends Context.Service<
      * see it, so a private board's existence isn't revealed.
      */
     readonly boardAccess: (boardId: BoardId) => Effect.Effect<BoardAccess, NotFound, CurrentUser>
+    /** Like `boardAccess`, for any user; e.g. to check that an assignee can see the board. */
+    readonly boardAccessFor: (
+      boardId: BoardId,
+      userId: UserId
+    ) => Effect.Effect<BoardAccess, NotFound>
     /** Like `boardAccess`, and also requires a permission. */
     readonly requireBoard: (
       boardId: BoardId,
@@ -270,22 +275,23 @@ export class Authz extends Context.Service<
         return access
       })
 
-      const boardAccess = Effect.fn("Authz.boardAccess")(function* (boardId: BoardId) {
-        const user = yield* CurrentUser
+      const boardAccessFor = Effect.fn("Authz.boardAccessFor")(function* (
+        boardId: BoardId,
+        userId: UserId
+      ) {
         const [row] = yield* sql<BoardRow>`
-          ${selectBoards(sql, user.id)}
+          ${selectBoards(sql, userId)}
           WHERE b.id = ${boardId}
         `.pipe(Effect.orDie)
         if (!row) return yield* boardNotFound()
         const decision = resolveBoardAccess(boardFacts(row))
         if (!decision) return yield* boardNotFound()
-        return {
-          ...decision,
-          boardId,
-          orgId: row.orgId,
-          userId: user.id,
-          board: row
-        } satisfies BoardAccess
+        return { ...decision, boardId, orgId: row.orgId, userId, board: row } satisfies BoardAccess
+      })
+
+      const boardAccess = Effect.fn("Authz.boardAccess")(function* (boardId: BoardId) {
+        const user = yield* CurrentUser
+        return yield* boardAccessFor(boardId, user.id)
       })
 
       const requireBoard = Effect.fn("Authz.requireBoard")(function* (
@@ -304,7 +310,7 @@ export class Authz extends Context.Service<
         return access
       })
 
-      return Authz.of({ orgAccess, requireOrg, boardAccess, requireBoard })
+      return Authz.of({ orgAccess, requireOrg, boardAccess, boardAccessFor, requireBoard })
     })
   )
 }
