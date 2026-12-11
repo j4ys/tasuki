@@ -4,37 +4,14 @@ import { SystemRoleIds } from "@tasuki/domain/Roles"
 import { Effect, Exit, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import {
+  addMember,
   createUser,
   lastInviteToken,
-  makeClient,
+  ownerWithOrg,
   signInAs,
   TestApp,
   unique
 } from "./support/TestApp.ts"
-
-/** Signs in as a new user who owns a new org. */
-const ownerWithOrg = Effect.gen(function* () {
-  const client = yield* makeClient
-  const owner = yield* createUser("Owner")
-  yield* signInAs(owner)
-  const org = yield* client.orgs.create({ payload: { name: "Acme", slug: unique("acme") } })
-  return { client, owner, org }
-})
-
-/** Invites a new user with the given role and has them accept. Leaves the new member signed in. */
-const addMember = (
-  orgId: typeof import("@tasuki/domain/Ids").OrgId.Type,
-  roleId = SystemRoleIds.member
-) =>
-  Effect.gen(function* () {
-    const client = yield* makeClient
-    const user = yield* createUser("Member")
-    yield* client.invitations.create({ params: { orgId }, payload: { email: user.email, roleId } })
-    const token = yield* lastInviteToken(user.email)
-    yield* signInAs(user)
-    yield* client.invitations.accept({ params: { token } })
-    return user
-  })
 
 describe("OrgSlug", () => {
   it("rejects reserved and malformed slugs", () => {

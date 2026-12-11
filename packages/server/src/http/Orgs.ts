@@ -40,7 +40,11 @@ export const RolesHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const roles = yield* Roles
     return handlers.handleAll({
-      list: ({ params, query }) => roles.list(params.orgId, query.scope)
+      list: ({ params, query }) => roles.list(params.orgId, query.scope),
+      create: ({ params, payload }) => roles.create(params.orgId, payload),
+      update: ({ params, payload }) => roles.update(params.orgId, params.roleId, payload),
+      delete: ({ params, query }) =>
+        roles.delete(params.orgId, params.roleId, query.replacementRoleId)
     })
   })
 )

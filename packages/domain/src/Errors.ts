@@ -23,3 +23,10 @@ export class Conflict extends Schema.TaggedError<Conflict>()(
   { message: Schema.String },
   { httpApiStatus: 409 }
 ) {}
+
+/** The request is well-formed but breaks a rule the schema can't express. */
+export class ValidationError extends Schema.TaggedError<ValidationError>()(
+  "ValidationError",
+  { message: Schema.String },
+  { httpApiStatus: 400 }
+) {}

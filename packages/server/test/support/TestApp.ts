@@ -1,5 +1,7 @@
 import { TasukiApi } from "@tasuki/domain/Api"
 import { User, UserId } from "@tasuki/domain/Auth"
+import type { OrgId } from "@tasuki/domain/Ids"
+import { SystemRoleIds } from "@tasuki/domain/Roles"
 import { Context, Effect, Layer, Option, Ref } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
@@ -7,6 +9,7 @@ import { SqlClient } from "effect/sql"
 import { AuthenticationLive, BetterAuth, Sessions } from "../../src/Auth.ts"
 import { AuthConfig } from "../../src/AuthConfig.ts"
 import { DatabaseHealth } from "../../src/Database.ts"
+import { BoardHandlers } from "../../src/http/Boards.ts"
 import { MeHandlers } from "../../src/http/Me.ts"
 import { OrgHandlers } from "../../src/http/Orgs.ts"
 import { SystemHandlers } from "../../src/http/System.ts"
@@ -42,7 +45,12 @@ const AuthConfigTest = Layer.unwrap(
  * emails) behind an in-memory HTTP client. Session lookup is the only stubbed
  * piece: tests pick the signed-in user with `signInAs`.
  */
-export const TestApp = Layer.mergeAll(SystemHandlers, MeHandlers, ...OrgHandlers).pipe(
+export const TestApp = Layer.mergeAll(
+  SystemHandlers,
+  MeHandlers,
+  ...OrgHandlers,
+  ...BoardHandlers
+).pipe(
   Layer.provideMerge(AuthenticationLive),
   Layer.provide(SessionsFromTestSession),
   Layer.provide(ServicesLive),
@@ -62,7 +70,9 @@ export const makeClient = HttpApiTest.groups(TasukiApi, [
   "members",
   "roles",
   "invitations",
-  "publicInvitations"
+  "publicInvitations",
+  "boards",
+  "boardMembers"
 ])
 
 export const signInAs = (user: User | null) =>
@@ -98,4 +108,25 @@ export const lastInviteToken = (to: string) =>
     const token = email?.text.match(/\/invite\/(\S+)/)?.[1]
     if (!token) return yield* Effect.die(`no invitation email to ${to}`)
     return token
+  })
+
+/** Signs in as a new user who owns a new org. */
+export const ownerWithOrg = Effect.gen(function* () {
+  const client = yield* makeClient
+  const owner = yield* createUser("Owner")
+  yield* signInAs(owner)
+  const org = yield* client.orgs.create({ payload: { name: "Acme", slug: unique("acme") } })
+  return { client, owner, org }
+})
+
+/** Invites a new user with the given role and has them accept. Leaves the new member signed in. */
+export const addMember = (orgId: OrgId, roleId = SystemRoleIds.member) =>
+  Effect.gen(function* () {
+    const client = yield* makeClient
+    const user = yield* createUser("Member")
+    yield* client.invitations.create({ params: { orgId }, payload: { email: user.email, roleId } })
+    const token = yield* lastInviteToken(user.email)
+    yield* signInAs(user)
+    yield* client.invitations.accept({ params: { token } })
+    return user
   })

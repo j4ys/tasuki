@@ -7,6 +7,7 @@ import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
 import { AuthenticationLive, AuthRoutes, BetterAuth, Sessions } from "./Auth.ts"
 import { AuthConfig } from "./AuthConfig.ts"
 import { DatabaseHealth, SqlLive } from "./Database.ts"
+import { BoardHandlers } from "./http/Boards.ts"
 import { MeHandlers } from "./http/Me.ts"
 import { OrgHandlers } from "./http/Orgs.ts"
 import { SystemHandlers } from "./http/System.ts"
@@ -21,7 +22,7 @@ const AuthLive = BetterAuth.layer.pipe(
 )
 
 const ApiRoutes = HttpApiBuilder.layer(TasukiApi, { openapiPath: "/api/openapi.json" }).pipe(
-  Layer.provide([SystemHandlers, MeHandlers, ...OrgHandlers]),
+  Layer.provide([SystemHandlers, MeHandlers, ...OrgHandlers, ...BoardHandlers]),
   Layer.provide(AuthenticationLive),
   Layer.provide(ServicesLive),
   Layer.provide([Sessions.layer, Accounts.layer, DatabaseHealth.layer]),
