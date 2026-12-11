@@ -11,7 +11,8 @@ import {
   type TaskFilters,
   TaskRef,
   TaskSummary,
-  type UpdateTask
+  type UpdateTask,
+  WatchState
 } from "@tasuki/domain/Tasks"
 import type { TaskLevel } from "@tasuki/domain/TaskTypes"
 import { Context, Effect, Layer, type Schema } from "effect"
@@ -19,6 +20,7 @@ import { SqlClient } from "effect/sql"
 import { generateKeyBetween } from "fractional-indexing"
 import { Audit } from "./Audit.ts"
 import { Authz, type BoardAccess } from "./Authz.ts"
+import { Notifications } from "./Notifications.ts"
 
 type Filters = {
   readonly [K in keyof typeof TaskFilters]?: Schema.Schema.Type<(typeof TaskFilters)[K]>
@@ -152,6 +154,8 @@ export class Tasks extends Context.Service<
       input: MoveTask
     ) => Effect.Effect<TaskSummary, NotFound | Forbidden | ValidationError, CurrentUser>
     readonly delete: (taskId: TaskId) => Effect.Effect<void, NotFound | Forbidden, CurrentUser>
+    readonly watch: (taskId: TaskId) => Effect.Effect<WatchState, NotFound, CurrentUser>
+    readonly unwatch: (taskId: TaskId) => Effect.Effect<WatchState, NotFound, CurrentUser>
   }
 >()("tasuki/server/Tasks") {
   static readonly layer = Layer.effect(
@@ -160,6 +164,7 @@ export class Tasks extends Context.Service<
       const sql = yield* SqlClient.SqlClient
       const authz = yield* Authz
       const audit = yield* Audit
+      const notifications = yield* Notifications
 
       const selectTasks = sql`
         SELECT t.id, t.board_id, b.key || '-' || t.number AS key, t.number, t.type_id, t.level,
@@ -214,12 +219,29 @@ export class Tasks extends Context.Service<
           return row
         })
 
+      const watchState = (taskId: TaskId, userId: UserId) =>
+        sql<{ watcherCount: number; watching: boolean }>`
+          SELECT count(*)::int AS watcher_count,
+                 bool_or(user_id = ${userId}) IS TRUE AS watching
+          FROM task_watchers WHERE task_id = ${taskId}
+        `.pipe(
+          Effect.orDie,
+          Effect.map(
+            ([row]) =>
+              new WatchState({
+                watching: row?.watching ?? false,
+                watcherCount: row?.watcherCount ?? 0
+              })
+          )
+        )
+
       const detail = (access: BoardAccess, taskId: TaskId) =>
         Effect.gen(function* () {
           const row = yield* loadTask(taskId)
           const children = yield* sql<TaskRow>`
             ${selectTasks} WHERE t.parent_id = ${taskId} AND t.archived_at IS NULL ${columnOrder}
           `.pipe(Effect.orDie)
+          const watchers = yield* watchState(taskId, access.userId)
           return new TaskDetail({
             ...summaryFields(row),
             description: row.description,
@@ -240,7 +262,9 @@ export class Tasks extends Context.Service<
                     title: row.parentTitle ?? ""
                   }),
             children: children.map(toSummary),
-            canEdit: canEditTask(access, row)
+            canEdit: canEditTask(access, row),
+            watching: watchers.watching,
+            watcherCount: watchers.watcherCount
           })
         })
 
@@ -573,6 +597,43 @@ export class Tasks extends Context.Service<
               for (const labelId of labelIds) {
                 yield* sql`INSERT INTO task_labels (task_id, label_id) VALUES (${row.id}, ${labelId})`
               }
+              // Reporter and initial assignee automatically watch the task.
+              yield* sql`
+                INSERT INTO task_watchers (task_id, user_id)
+                VALUES (${row.id}, ${boardAccess.userId})
+                ON CONFLICT DO NOTHING
+              `
+              if (input.assigneeId !== undefined) {
+                yield* sql`
+                  INSERT INTO task_watchers (task_id, user_id)
+                  VALUES (${row.id}, ${input.assigneeId})
+                  ON CONFLICT DO NOTHING
+                `
+                const [ctx] = yield* sql<{ orgSlug: string; boardKey: string; boardName: string }>`
+                  SELECT o.slug AS org_slug, b.key AS board_key, b.name AS board_name
+                  FROM boards b JOIN organizations o ON o.id = b.org_id
+                  WHERE b.id = ${boardId}
+                `
+                if (ctx) {
+                  yield* notifications.notify([
+                    {
+                      userId: input.assigneeId,
+                      orgId: boardAccess.orgId,
+                      kind: "assigned",
+                      entityType: "task",
+                      entityId: row.id,
+                      actorId: boardAccess.userId,
+                      payload: {
+                        orgSlug: ctx.orgSlug,
+                        boardKey: ctx.boardKey,
+                        boardName: ctx.boardName,
+                        taskKey: `${ctx.boardKey}-${counter.number}`,
+                        taskTitle: input.title
+                      }
+                    }
+                  ])
+                }
+              }
               yield* log(boardAccess, row.id, "task.created", {
                 number: counter.number,
                 title: input.title,
@@ -682,6 +743,37 @@ export class Tasks extends Context.Service<
                   yield* sql`INSERT INTO task_labels (task_id, label_id) VALUES (${taskId}, ${labelId})`
                 }
               }
+              if (assigneeChanged && input.assigneeId != null) {
+                yield* sql`
+                  INSERT INTO task_watchers (task_id, user_id)
+                  VALUES (${taskId}, ${input.assigneeId})
+                  ON CONFLICT DO NOTHING
+                `
+                const [ctx] = yield* sql<{ orgSlug: string; boardKey: string; boardName: string }>`
+                  SELECT o.slug AS org_slug, b.key AS board_key, b.name AS board_name
+                  FROM boards b JOIN organizations o ON o.id = b.org_id
+                  WHERE b.id = ${boardId}
+                `
+                if (ctx) {
+                  yield* notifications.notify([
+                    {
+                      userId: input.assigneeId,
+                      orgId: boardAccess.orgId,
+                      kind: "assigned",
+                      entityType: "task",
+                      entityId: taskId,
+                      actorId: boardAccess.userId,
+                      payload: {
+                        orgSlug: ctx.orgSlug,
+                        boardKey: ctx.boardKey,
+                        boardName: ctx.boardName,
+                        taskKey: task.key,
+                        taskTitle: input.title ?? task.title
+                      }
+                    }
+                  ])
+                }
+              }
               yield* log(boardAccess, taskId, "task.updated", diff)
             })
           )
@@ -780,7 +872,37 @@ export class Tasks extends Context.Service<
           .pipe(Effect.orDie)
       })
 
-      return Tasks.of({ list, get, getByNumber, create, update, move, delete: deleteTask })
+      const watch = Effect.fn("Tasks.watch")(function* (taskId: TaskId) {
+        const boardId = yield* boardOf(taskId)
+        const boardAccess = yield* authz.boardAccess(boardId)
+        yield* sql`
+          INSERT INTO task_watchers (task_id, user_id)
+          VALUES (${taskId}, ${boardAccess.userId})
+          ON CONFLICT DO NOTHING
+        `.pipe(Effect.orDie)
+        return yield* watchState(taskId, boardAccess.userId)
+      })
+
+      const unwatch = Effect.fn("Tasks.unwatch")(function* (taskId: TaskId) {
+        const boardId = yield* boardOf(taskId)
+        const boardAccess = yield* authz.boardAccess(boardId)
+        yield* sql`
+          DELETE FROM task_watchers WHERE task_id = ${taskId} AND user_id = ${boardAccess.userId}
+        `.pipe(Effect.orDie)
+        return yield* watchState(taskId, boardAccess.userId)
+      })
+
+      return Tasks.of({
+        list,
+        get,
+        getByNumber,
+        create,
+        update,
+        move,
+        delete: deleteTask,
+        watch,
+        unwatch
+      })
     })
   )
 }

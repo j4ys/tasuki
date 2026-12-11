@@ -1,19 +1,33 @@
+import { MaxAttachmentSizeBytes } from "@tasuki/domain/Attachments"
+import type { AttachmentId } from "@tasuki/domain/Ids"
 import type { RichText } from "@tasuki/domain/Tasks"
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
+import { FieldError } from "@tasuki/ui/components/field"
+import { EditorContent, type JSONContent, useEditor, useEditorState } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import {
   BoldIcon,
   CodeIcon,
   Heading2Icon,
+  ImagePlusIcon,
   ItalicIcon,
   ListIcon,
   ListOrderedIcon,
+  Loader2Icon,
   QuoteIcon,
   StrikethroughIcon
 } from "lucide-react"
-import { type ReactNode, useEffect, useRef } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { errorMessage } from "../../lib/errors.ts"
+import { AttachmentImageNode, extractPastedImages } from "./attachmentImageExtension.tsx"
 
-const extensions = [StarterKit]
+const extensions = [StarterKit, AttachmentImageNode]
+
+export interface PastedImageResult {
+  readonly attachmentId?: AttachmentId
+  readonly pendingId?: string
+  readonly previewUrl?: string
+  readonly alt: string
+}
 
 /** True when a Tiptap document contains no text or rich blocks. */
 export const isRichTextEmpty = (doc: RichText | null | undefined): boolean =>
@@ -29,41 +43,66 @@ export const isRichTextEmpty = (doc: RichText | null | undefined): boolean =>
   )
 
 export interface RichTextEditorProps {
+  /** Initial document content when mounting (e.g. editing an existing description). */
+  readonly initialValue?: RichText | null
   /** Called whenever the document changes; `null` when empty. */
   readonly onChange: (doc: RichText | null) => void
   /** Increment to clear the editor (e.g. after "Create another"). */
   readonly resetKey?: number
   /** Triggered by Cmd/Ctrl+Enter inside the editor. */
   readonly onSubmitShortcut?: () => void
+  /** Uploads or stages a pasted/selected image and returns attrs for the inline image node. */
+  readonly onPasteImage?: ((file: File) => Promise<PastedImageResult>) | undefined
   /** Optional ref to focus the editor programmatically. */
   readonly focusRef?: React.MutableRefObject<(() => void) | null>
+  /** Focus synchronously on mount (prevents Sheet focus-trap from stealing focus). */
+  readonly autoFocusOnMount?: boolean
+  readonly minHeightClass?: string
   readonly placeholder?: string
 }
 
 /**
  * Rich-text description editor with formatting toolbar and Markdown shortcuts,
- * used on the New task page.
+ * shared by the New task page and the Task details panel.
  */
 export function RichTextEditor({
+  initialValue = null,
   onChange,
   resetKey = 0,
   onSubmitShortcut,
+  onPasteImage,
   focusRef,
+  autoFocusOnMount = false,
+  minHeightClass = "min-h-56",
   placeholder = "Add a description…"
 }: RichTextEditorProps) {
   const submitRef = useRef(onSubmitShortcut)
   submitRef.current = onSubmitShortcut
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const pasteImageRef = useRef(onPasteImage)
+  pasteImageRef.current = onPasteImage
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const [uploadingCount, setUploadingCount] = useState(0)
+  const [pasteError, setPasteError] = useState<string | null>(null)
+  const handleImagesRef = useRef<(files: ReadonlyArray<File>) => Promise<void>>(async () => {})
 
   const editor = useEditor({
     extensions,
-    content: "",
+    content: (initialValue as JSONContent | null) ?? "",
     immediatelyRender: true,
     editorProps: {
       attributes: {
-        class: "tiptap-content min-h-56 outline-none",
+        class: `tiptap-content ${minHeightClass} outline-none`,
         "aria-label": "Description"
+      },
+      handlePaste: (_view, event) => {
+        if (!pasteImageRef.current) return false
+        const images = extractPastedImages(event.clipboardData)
+        if (images.length === 0) return false
+        event.preventDefault()
+        void handleImagesRef.current(images)
+        return true
       },
       handleKeyDown: (_view, event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -80,6 +119,46 @@ export function RichTextEditor({
       onChangeRef.current(isRichTextEmpty(doc) ? null : doc)
     }
   })
+
+  handleImagesRef.current = async (files: ReadonlyArray<File>) => {
+    const handler = pasteImageRef.current
+    if (!handler || !editor || files.length === 0) return
+    setPasteError(null)
+    setUploadingCount((c) => c + files.length)
+    try {
+      for (const file of files) {
+        if (file.size === 0) throw new Error(`"${file.name}" is empty.`)
+        if (file.size > MaxAttachmentSizeBytes) {
+          throw new Error(`"${file.name}" is larger than 25 MB.`)
+        }
+        const inserted = await handler(file)
+        editor
+          .chain()
+          .focus()
+          .insertContent({
+            type: "attachmentImage",
+            attrs: {
+              attachmentId: inserted.attachmentId ?? null,
+              pendingId: inserted.pendingId ?? null,
+              previewUrl: inserted.previewUrl ?? null,
+              alt: inserted.alt
+            }
+          })
+          .run()
+      }
+    } catch (err) {
+      setPasteError(errorMessage(err))
+    } finally {
+      setUploadingCount((c) => Math.max(0, c - files.length))
+      if (imageInputRef.current) imageInputRef.current.value = ""
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!editor || !autoFocusOnMount) return
+    editor.view.focus()
+    editor.commands.setTextSelection(editor.state.doc.content.size)
+  }, [editor, autoFocusOnMount])
 
   useEffect(() => {
     if (!focusRef) return
@@ -183,6 +262,27 @@ export function RichTextEditor({
         >
           <CodeIcon />
         </ToolbarButton>
+        {onPasteImage && (
+          <>
+            <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-border" />
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              aria-label="Insert image"
+              onChange={(e) => void handleImagesRef.current(Array.from(e.target.files ?? []))}
+            />
+            <ToolbarButton
+              label="Insert image"
+              active={false}
+              onClick={() => imageInputRef.current?.click()}
+            >
+              <ImagePlusIcon />
+            </ToolbarButton>
+          </>
+        )}
       </div>
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking empty space below text focuses the editor */}
@@ -204,10 +304,20 @@ export function RichTextEditor({
         <EditorContent editor={editor} />
       </div>
 
-      <div className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-        Markdown works too: type <code className="text-foreground/80">##</code> for a heading or{" "}
-        <code className="text-foreground/80">-</code> for a list.
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+        <span>
+          Markdown works too: type <code className="text-foreground/80">##</code> for a heading or{" "}
+          <code className="text-foreground/80">-</code> for a list.
+          {onPasteImage ? " Paste images to attach them." : ""}
+        </span>
+        {uploadingCount > 0 && (
+          <span className="inline-flex items-center gap-1.5 text-foreground">
+            <Loader2Icon className="size-3 animate-spin text-primary" />
+            Uploading image…
+          </span>
+        )}
       </div>
+      {pasteError && <FieldError className="px-4 pb-2">{pasteError}</FieldError>}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger
 } from "@tasuki/ui/components/dropdown-menu"
 import {
+  BellIcon,
   CheckIcon,
   ChevronsUpDownIcon,
   LockIcon,
@@ -21,6 +22,7 @@ import { useState } from "react"
 import { AccountMenu } from "../../components/AccountMenu.tsx"
 import { CreateBoardDialog } from "../../components/CreateBoardDialog.tsx"
 import { boardsQuery } from "../../lib/boards.ts"
+import { unreadNotificationsQuery } from "../../lib/collaboration.ts"
 import { can, orgsQuery } from "../../lib/orgs.ts"
 
 /** Layout for everything inside an org: the sidebar, and the page in an inset panel. */
@@ -57,6 +59,8 @@ const activeNavItem = { className: "bg-sidebar-accent text-sidebar-accent-foregr
 
 function OrgLayout() {
   const org = useOrg()
+  const unread = useQuery(unreadNotificationsQuery)
+  const unreadCount = unread.data?.count ?? 0
   return (
     // Wide screens: sidebar and panel fill the window and the page scrolls inside the panel.
     // Narrow screens: the sidebar stacks above the panel and the whole page scrolls.
@@ -66,6 +70,21 @@ function OrgLayout() {
         className="flex flex-[1_0_216px] flex-col gap-4 px-2.5 pt-3 pb-2.5 md:max-w-60 md:overflow-y-auto md:pr-0"
       >
         <OrgSwitcher org={org} />
+        <Link
+          to="/$orgSlug/notifications"
+          params={{ orgSlug: org.slug }}
+          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : undefined}
+          className={navItemClass}
+          activeProps={activeNavItem}
+        >
+          <BellIcon />
+          <span className="flex-1 truncate">Notifications</span>
+          {unreadCount > 0 && (
+            <span aria-hidden="true" className="text-xs font-semibold text-primary tabular-nums">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </Link>
         <BoardsNav org={org} />
         <div className="mt-auto flex flex-col gap-px">
           <Link

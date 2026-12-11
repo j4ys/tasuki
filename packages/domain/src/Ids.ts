@@ -26,3 +26,14 @@ export type TaskId = typeof TaskId.Type
 
 export const TaskTypeId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TaskTypeId"))
 export type TaskTypeId = typeof TaskTypeId.Type
+
+export const CommentId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("CommentId"))
+export type CommentId = typeof CommentId.Type
+
+export const AttachmentId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("AttachmentId"))
+export type AttachmentId = typeof AttachmentId.Type
+
+export const NotificationId = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("NotificationId")
+)
+export type NotificationId = typeof NotificationId.Type

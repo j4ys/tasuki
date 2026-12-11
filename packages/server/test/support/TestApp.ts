@@ -10,6 +10,7 @@ import { AuthenticationLive, BetterAuth, Sessions } from "../../src/Auth.ts"
 import { AuthConfig } from "../../src/AuthConfig.ts"
 import { DatabaseHealth } from "../../src/Database.ts"
 import { BoardHandlers } from "../../src/http/Boards.ts"
+import { CollaborationHandlers } from "../../src/http/Collaboration.ts"
 import { MeHandlers } from "../../src/http/Me.ts"
 import { OrgHandlers } from "../../src/http/Orgs.ts"
 import { SystemHandlers } from "../../src/http/System.ts"
@@ -17,6 +18,7 @@ import { TaskHandlers } from "../../src/http/Tasks.ts"
 import { Accounts } from "../../src/services/Accounts.ts"
 import { ServicesLive } from "../../src/services/index.ts"
 import { Mailer, TestMailbox } from "../../src/services/Mailer.ts"
+import { ObjectStorage, TestObjectStore } from "../../src/services/ObjectStorage.ts"
 import { TestDatabase, TestDatabaseUrl } from "./TestDatabase.ts"
 
 /** Who the test client is signed in as; switch with `signInAs`. */
@@ -51,15 +53,16 @@ export const TestApp = Layer.mergeAll(
   MeHandlers,
   ...OrgHandlers,
   ...BoardHandlers,
-  ...TaskHandlers
+  ...TaskHandlers,
+  ...CollaborationHandlers
 ).pipe(
   Layer.provideMerge(AuthenticationLive),
   Layer.provide(SessionsFromTestSession),
-  Layer.provide(ServicesLive),
+  Layer.provideMerge(ServicesLive),
   Layer.provideMerge(Accounts.layer),
   Layer.provideMerge(BetterAuth.layer),
-  Layer.provide(Mailer.layerTest),
-  Layer.provideMerge(Layer.mergeAll(TestSession.layer, TestMailbox.layer)),
+  Layer.provide(Layer.mergeAll(Mailer.layerTest, ObjectStorage.layerTest)),
+  Layer.provideMerge(Layer.mergeAll(TestSession.layer, TestMailbox.layer, TestObjectStore.layer)),
   Layer.provideMerge(Layer.mergeAll(DatabaseHealth.layerStub("up"), AuthConfigTest)),
   Layer.provideMerge(TestDatabase),
   Layer.merge(HttpServer.layerServices)
@@ -78,7 +81,10 @@ export const makeClient = HttpApiTest.groups(TasukiApi, [
   "statuses",
   "labels",
   "taskTypes",
-  "tasks"
+  "tasks",
+  "comments",
+  "attachments",
+  "notifications"
 ])
 
 export const signInAs = (user: User | null) =>

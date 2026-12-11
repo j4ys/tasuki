@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "tasuki",
+      "credentials": [
+        {
+          "accessKey": "tasuki",
+          "secretKey": "tasukisecret"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { MaxAttachmentSizeBytes } from "@tasuki/domain/Attachments"
 import type { User, UserId } from "@tasuki/domain/Auth"
 import type { Board } from "@tasuki/domain/Boards"
 import type { LabelId, StatusId, TaskId, TaskTypeId } from "@tasuki/domain/Ids"
@@ -29,15 +30,32 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  PaperclipIcon,
   PlusIcon,
   SquareKanbanIcon,
+  UploadIcon,
   XIcon
 } from "lucide-react"
-import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react"
+import { formatBytes } from "../../lib/collaboration.ts"
 import { colorNames, colorStyles, priorityStyles } from "../../lib/tasks.ts"
 import { UserAvatar } from "../UserAvatar.tsx"
 import { ColorDot, PriorityIcon, StatusIcon, TaskTypeIcon } from "./icons.tsx"
-import { RichTextEditor } from "./RichTextEditor.tsx"
+import { type PastedImageResult, RichTextEditor } from "./RichTextEditor.tsx"
+
+export interface PendingAttachment {
+  readonly id: string
+  readonly file: File
+  readonly previewUrl: string | null
+}
 
 const levelOrder: Record<TaskLevel, number> = { standard: 0, epic: 1, subtask: 2 }
 
@@ -74,7 +92,10 @@ export interface CreateTaskFormProps {
   readonly initialParentId?: TaskId | undefined
   readonly pending: boolean
   readonly error: string | null
-  readonly onSubmit: (input: CreateTask) => Promise<TaskDetail>
+  readonly onSubmit: (
+    input: CreateTask,
+    attachments: ReadonlyArray<PendingAttachment>
+  ) => Promise<TaskDetail>
   readonly onCreateLabel: (name: string, color: Color) => Promise<Label>
   readonly onCancel: () => void
   readonly onCreated: (task: TaskDetail) => void
@@ -128,18 +149,78 @@ export function CreateTaskForm({
   const [createAnother, setCreateAnother] = useState(false)
   const [lastCreated, setLastCreated] = useState<{ key: string; title: string } | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
+  const [pendingFiles, setPendingFiles] = useState<Array<PendingAttachment>>([])
+  const [draggingFiles, setDraggingFiles] = useState(false)
 
   const titleRef = useRef<HTMLInputElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const focusEditorRef = useRef<(() => void) | null>(null)
   const submittingRef = useRef(false)
+  const pendingFilesRef = useRef(pendingFiles)
+  pendingFilesRef.current = pendingFiles
 
   useEffect(() => {
     titleRef.current?.focus()
+    return () => {
+      for (const item of pendingFilesRef.current) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
+    }
   }, [])
 
   const chosenType = visibleTypes.find((t) => t.id === typeId) ?? defaultType
   const chosenStatus = statuses.find((s) => s.id === statusId) ?? defaultStatus
   const canAssign = board.permissions.includes("task:assign")
+  const canUpload = board.permissions.includes("attachment:upload")
+
+  const stageFiles = (files: ReadonlyArray<File>): Array<PendingAttachment> => {
+    const added: Array<PendingAttachment> = []
+    for (const file of files) {
+      if (file.size === 0) {
+        setValidationError(`"${file.name}" is empty.`)
+        continue
+      }
+      if (file.size > MaxAttachmentSizeBytes) {
+        setValidationError(`"${file.name}" is larger than 25 MB.`)
+        continue
+      }
+      const id =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`
+      const previewUrl =
+        file.type.startsWith("image/") && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : null
+      added.push({ id, file, previewUrl })
+    }
+    if (added.length > 0) {
+      setValidationError(null)
+      setPendingFiles((prev) => [...prev, ...added])
+    }
+    if (fileInputRef.current) fileInputRef.current.value = ""
+    return added
+  }
+
+  const removePendingFile = (id: string) => {
+    setPendingFiles((prev) => {
+      const target = prev.find((item) => item.id === id)
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
+      return prev.filter((item) => item.id !== id)
+    })
+  }
+
+  const handlePasteImage = canUpload
+    ? async (file: File): Promise<PastedImageResult> => {
+        const [staged] = stageFiles([file])
+        if (!staged) throw new Error("Couldn't attach pasted image.")
+        return {
+          pendingId: staged.id,
+          ...(staged.previewUrl ? { previewUrl: staged.previewUrl } : {}),
+          alt: staged.file.name
+        }
+      }
+    : undefined
 
   const parentCandidates = useMemo(
     () => eligibleParents(tasks, typeMap, chosenType?.id),
@@ -208,11 +289,15 @@ export function CreateTaskForm({
     }
 
     try {
-      const created = await onSubmit(payload)
+      const created = await onSubmit(payload, pendingFiles)
+      for (const item of pendingFiles) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      }
       if (createAnother) {
         setLastCreated({ key: created.key, title: created.title })
         setTitle("")
         setDescription(null)
+        setPendingFiles([])
         setEditorResetKey((k) => k + 1)
         // Keep type, status, parent, priority, assignee, labels for fast batch entry.
         titleRef.current?.focus()
@@ -331,9 +416,73 @@ export function CreateTaskForm({
               onChange={setDescription}
               resetKey={editorResetKey}
               onSubmitShortcut={() => void submitTask()}
+              onPasteImage={handlePasteImage}
               focusRef={focusEditorRef}
               placeholder="Add a description…"
             />
+
+            {canUpload && (
+              <div className="flex flex-col gap-2">
+                {pendingFiles.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-2 rounded-lg border border-border bg-card/50 px-3 py-2"
+                  >
+                    <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      {item.file.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatBytes(item.file.size)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Remove ${item.file.name}`}
+                      className="text-muted-foreground"
+                      onClick={() => removePendingFile(item.id)}
+                    >
+                      <XIcon />
+                    </Button>
+                  </div>
+                ))}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: dropzone wraps an accessible browse button */}
+                <div
+                  onDragOver={(e: DragEvent<HTMLDivElement>) => {
+                    e.preventDefault()
+                    setDraggingFiles(true)
+                  }}
+                  onDragLeave={() => setDraggingFiles(false)}
+                  onDrop={(e: DragEvent<HTMLDivElement>) => {
+                    e.preventDefault()
+                    setDraggingFiles(false)
+                    stageFiles(Array.from(e.dataTransfer.files))
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-3 text-xs text-muted-foreground transition-colors ${
+                    draggingFiles ? "border-primary bg-selected/50 text-foreground" : "border-input"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="sr-only"
+                    aria-label="Attach files"
+                    onChange={(e) => stageFiles(Array.from(e.target.files ?? []))}
+                  />
+                  <UploadIcon className="size-3.5" />
+                  <span>Drop files here or</span>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    browse
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

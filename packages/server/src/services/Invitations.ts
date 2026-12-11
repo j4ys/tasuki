@@ -26,6 +26,7 @@ import { Accounts } from "./Accounts.ts"
 import { Audit } from "./Audit.ts"
 import { Authz, isOrgAdmin, type OrgAccess } from "./Authz.ts"
 import { Mailer } from "./Mailer.ts"
+import { Notifications } from "./Notifications.ts"
 import { Orgs } from "./Orgs.ts"
 import { Roles } from "./Roles.ts"
 
@@ -136,6 +137,7 @@ export class Invitations extends Context.Service<
       const orgs = yield* Orgs
       const audit = yield* Audit
       const mailer = yield* Mailer
+      const notifications = yield* Notifications
       const accounts = yield* Accounts
       const { baseUrl } = yield* AuthConfig
 
@@ -289,6 +291,34 @@ export class Invitations extends Context.Service<
                 action: "invitation.created",
                 diff: { email, roleId: input.roleId, boards: grants }
               })
+              const [existingUser] = yield* sql<{ id: UserId }>`
+                SELECT id FROM users WHERE email = ${email}
+              `
+              if (existingUser) {
+                const [orgInfo] = yield* sql<{ slug: string; name: string }>`
+                  SELECT slug, name FROM organizations WHERE id = ${orgId}
+                `
+                const [roleInfo] = yield* sql<{ name: string }>`
+                  SELECT name FROM roles WHERE id = ${input.roleId}
+                `
+                if (orgInfo) {
+                  yield* notifications.notify([
+                    {
+                      userId: existingUser.id,
+                      orgId,
+                      kind: "invited",
+                      entityType: "invitation",
+                      entityId: row.id,
+                      actorId: access.userId,
+                      payload: {
+                        orgSlug: orgInfo.slug,
+                        orgName: orgInfo.name,
+                        ...(roleInfo ? { roleName: roleInfo.name } : {})
+                      }
+                    }
+                  ])
+                }
+              }
               return row.id
             })
           )

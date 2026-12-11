@@ -79,7 +79,15 @@ export class TaskDetail extends TaskSummary.extend<TaskDetail>("TaskDetail")({
   parent: Schema.NullOr(TaskRef),
   children: Schema.Array(TaskSummary),
   /** The current user's own permission to edit this task (`task:update`, or `task:update_own` here). */
-  canEdit: Schema.Boolean
+  canEdit: Schema.Boolean,
+  /** Whether the current user is watching this task for notifications. */
+  watching: Schema.Boolean,
+  watcherCount: Schema.Int
+}) {}
+
+export class WatchState extends Schema.Class<WatchState>("WatchState")({
+  watching: Schema.Boolean,
+  watcherCount: Schema.Int
 }) {}
 
 export const CreateTask = Schema.Struct({
@@ -176,6 +184,16 @@ export class TasksApi extends HttpApiGroup.make("tasks")
     HttpApiEndpoint.delete("delete", "/tasks/:taskId", {
       params: { taskId: TaskId },
       error: [NotFound, Forbidden]
+    }),
+    HttpApiEndpoint.post("watch", "/tasks/:taskId/watch", {
+      params: { taskId: TaskId },
+      success: WatchState,
+      error: NotFound
+    }),
+    HttpApiEndpoint.delete("unwatch", "/tasks/:taskId/watch", {
+      params: { taskId: TaskId },
+      success: WatchState,
+      error: NotFound
     })
   )
   .middleware(Authentication) {}
