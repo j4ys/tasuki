@@ -290,16 +290,14 @@ export class Tasks extends Context.Service<
           if (!boardAccess.permissions.has("task:assign")) {
             return yield* new Forbidden({ message: "Missing permission: task:assign" })
           }
-          yield* authz
-            .boardAccessFor(boardAccess.boardId, assigneeId)
-            .pipe(
-              Effect.mapError(
-                () =>
-                  new ValidationError({
-                    message: "That person can't see this board, so they can't be assigned."
-                  })
-              )
+          yield* authz.boardAccessFor(boardAccess.boardId, assigneeId).pipe(
+            Effect.mapError(
+              () =>
+                new ValidationError({
+                  message: "That person can't see this board, so they can't be assigned."
+                })
             )
+          )
         })
 
       /**
