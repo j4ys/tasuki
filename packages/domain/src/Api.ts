@@ -8,6 +8,7 @@ import { RolesApi } from "./Roles.ts"
 import { LabelsApi, StatusesApi } from "./Statuses.ts"
 import { SystemApi } from "./System.ts"
 import { TasksApi } from "./Tasks.ts"
+import { TaskTypesApi } from "./TaskTypes.ts"
 
 /**
  * The Tasuki HTTP API contract, shared by the server (which implements it)
@@ -25,6 +26,7 @@ export class TasukiApi extends HttpApi.make("tasuki")
   .add(BoardMembersApi)
   .add(StatusesApi)
   .add(LabelsApi)
+  .add(TaskTypesApi)
   .add(TasksApi)
   .prefix("/api")
   .annotateMerge(OpenApi.annotations({ title: "Tasuki API" })) {}

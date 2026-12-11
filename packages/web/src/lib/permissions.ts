@@ -60,6 +60,11 @@ export const boardPermissionGroups: ReadonlyArray<PermissionGroup<BoardPermissio
         help: "Add, rename and reorder"
       },
       {
+        permission: "board:manage_types",
+        label: "Manage task types",
+        help: "Add, rename and hide types"
+      },
+      {
         permission: "board:manage_members",
         label: "Manage members",
         help: "Add people and set roles"

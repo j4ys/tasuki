@@ -1,6 +1,6 @@
 import { assert, describe, it, layer } from "@effect/vitest"
 import type { Board } from "@tasuki/domain/Boards"
-import type { TaskId } from "@tasuki/domain/Ids"
+import type { TaskId, TaskTypeId } from "@tasuki/domain/Ids"
 import type { Role } from "@tasuki/domain/Roles"
 import { SystemRoleIds } from "@tasuki/domain/Roles"
 import type { Status } from "@tasuki/domain/Statuses"
@@ -55,7 +55,13 @@ const ownerWithBoard = Effect.gen(function* () {
     if (!found) throw new Error(`no status ${name}`)
     return found
   }
-  return { ...setup, board, statuses, status }
+  const types = yield* setup.client.taskTypes.list({ params: { boardId: board.id } })
+  const type = (name: string) => {
+    const found = types.find((t) => t.name === name)
+    if (!found) throw new Error(`no type ${name}`)
+    return found.id
+  }
+  return { ...setup, board, statuses, status, types, type }
 })
 
 /** Adds a new org member to the board with a board role, leaving the owner signed in. */
@@ -192,6 +198,317 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
     )
   })
 
+  describe("task types", () => {
+    it.effect("new boards start with Epic, Task, Story, Bug and Subtask", () =>
+      Effect.gen(function* () {
+        const { types } = yield* ownerWithBoard
+        assert.deepStrictEqual(
+          types.map((t) => [t.name, t.level, t.icon]),
+          [
+            ["Epic", "epic", "epic"],
+            ["Task", "standard", "task"],
+            ["Story", "standard", "story"],
+            ["Bug", "standard", "bug"],
+            ["Subtask", "subtask", "subtask"]
+          ]
+        )
+      })
+    )
+
+    it.effect("boards can add their own types, with unique names", () =>
+      Effect.gen(function* () {
+        const { client, board } = yield* ownerWithBoard
+        const spike = yield* client.taskTypes.create({
+          params: { boardId: board.id },
+          payload: { name: "Spike", level: "standard", icon: "spike", color: "yellow" }
+        })
+        const task = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Try the new payment API", typeId: spike.id }
+        })
+        assert.strictEqual(task.level, "standard")
+        const clash = yield* client.taskTypes
+          .create({
+            params: { boardId: board.id },
+            payload: { name: "bug", level: "standard", icon: "bug", color: "red" }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(clash._tag, "Conflict")
+      })
+    )
+
+    it.effect(
+      "hidden types can't be picked, but tasks keep them; each level keeps a visible type",
+      () =>
+        Effect.gen(function* () {
+          const { client, board, type } = yield* ownerWithBoard
+          const story = yield* client.tasks.create({
+            params: { boardId: board.id },
+            payload: { title: "As a rider I can book", typeId: type("Story") }
+          })
+          yield* client.taskTypes.update({
+            params: { boardId: board.id, typeId: type("Story") },
+            payload: { hidden: true }
+          })
+          const pick = yield* client.tasks
+            .create({
+              params: { boardId: board.id },
+              payload: { title: "New", typeId: type("Story") }
+            })
+            .pipe(Effect.flip)
+          assert.strictEqual(pick._tag, "ValidationError")
+          const kept = yield* client.tasks.update({
+            params: { taskId: story.id },
+            payload: { title: "As a rider I can book a seat" }
+          })
+          assert.strictEqual(kept.typeId, type("Story"))
+
+          const lastEpic = yield* client.taskTypes
+            .update({
+              params: { boardId: board.id, typeId: type("Epic") },
+              payload: { hidden: true }
+            })
+            .pipe(Effect.flip)
+          assert.strictEqual(lastEpic._tag, "Conflict")
+        })
+    )
+
+    it.effect("changing a task's type can change its level, if the hierarchy fits", () =>
+      Effect.gen(function* () {
+        const { client, board, type } = yield* ownerWithBoard
+        const story = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Bookings", typeId: type("Story") }
+        })
+        const epic = yield* client.tasks.update({
+          params: { taskId: story.id },
+          payload: { typeId: type("Epic") }
+        })
+        assert.strictEqual(epic.level, "epic")
+        const child = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Change a booking", parentId: epic.id }
+        })
+        // A standard task can't become a subtask without a parent task.
+        const orphan = yield* client.tasks
+          .update({ params: { taskId: child.id }, payload: { typeId: type("Subtask") } })
+          .pipe(Effect.flip)
+        assert.strictEqual(orphan._tag, "ValidationError")
+
+        const sql = yield* SqlClient.SqlClient
+        const [entry] = yield* sql<{ diff: Record<string, unknown> }>`
+          SELECT diff FROM activity_log WHERE entity_id = ${story.id} AND action = 'task.updated'
+        `
+        assert.deepStrictEqual(entry?.diff, { type: { from: "Story", to: "Epic" } })
+      })
+    )
+
+    it.effect("deleting a type in use moves its tasks to another type of the same level", () =>
+      Effect.gen(function* () {
+        const { client, board, type } = yield* ownerWithBoard
+        const bug = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Crash", typeId: type("Bug") }
+        })
+        const blocked = yield* client.taskTypes
+          .delete({ params: { boardId: board.id, typeId: type("Bug") }, query: {} })
+          .pipe(Effect.flip)
+        assert.strictEqual(blocked._tag, "Conflict")
+        const otherLevel = yield* client.taskTypes
+          .delete({
+            params: { boardId: board.id, typeId: type("Bug") },
+            query: { moveTo: type("Epic") }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(otherLevel._tag, "Conflict")
+        yield* client.taskTypes.delete({
+          params: { boardId: board.id, typeId: type("Bug") },
+          query: { moveTo: type("Task") }
+        })
+        const moved = yield* client.tasks.get({ params: { taskId: bug.id } })
+        assert.strictEqual(moved.typeId, type("Task"))
+        const remaining = yield* client.taskTypes.list({ params: { boardId: board.id } })
+        assert.notInclude(
+          remaining.map((t) => t.name),
+          "Bug"
+        )
+      })
+    )
+
+    it.effect("types are board configuration: editors can't change them", () =>
+      Effect.gen(function* () {
+        const setup = yield* ownerWithBoard
+        const editor = yield* boardMember(setup, SystemRoleIds.editor)
+        yield* signInAs(editor)
+        const error = yield* setup.client.taskTypes
+          .create({
+            params: { boardId: setup.board.id },
+            payload: { name: "Chore", level: "standard", icon: "chore", color: "gray" }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(error._tag, "Forbidden")
+      })
+    )
+
+    it.effect("the database rejects a type from another board", () =>
+      Effect.gen(function* () {
+        const { client, org, board } = yield* ownerWithBoard
+        const other = yield* client.boards.create({
+          params: { orgId: org.id },
+          payload: { name: "Mobile", key: "MOB" }
+        })
+        const [foreign] = yield* client.taskTypes.list({ params: { boardId: other.id } })
+        const task = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Here" }
+        })
+        const sql = yield* SqlClient.SqlClient
+        const error =
+          yield* sql`UPDATE tasks SET type_id = ${foreign?.id ?? ""} WHERE id = ${task.id}`.pipe(
+            Effect.flip
+          )
+        assert.strictEqual(error._tag, "SqlError")
+      })
+    )
+  })
+
+  describe("type hierarchy", () => {
+    it.effect("by default every type can contain every type at the next level", () =>
+      Effect.gen(function* () {
+        const { types, type } = yield* ownerWithBoard
+        const childrenOf = (name: string) =>
+          types
+            .find((t) => t.name === name)
+            ?.childTypeIds.map((id) => types.find((t) => t.id === id)?.name)
+        assert.deepStrictEqual(childrenOf("Epic"), ["Task", "Story", "Bug"])
+        assert.deepStrictEqual(childrenOf("Bug"), ["Subtask"])
+        assert.deepStrictEqual(childrenOf("Subtask"), [])
+        assert.isString(type("Epic"))
+      })
+    )
+
+    it.effect("removing an arrow stops new placements but leaves existing tasks", () =>
+      Effect.gen(function* () {
+        const { client, board, type } = yield* ownerWithBoard
+        const epic = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Payments", typeId: type("Epic") }
+        })
+        const existing = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Old bug", typeId: type("Bug"), parentId: epic.id }
+        })
+        // Epics may now hold Tasks and Stories, not Bugs.
+        yield* client.taskTypes.setChildren({
+          params: { boardId: board.id, typeId: type("Epic") },
+          payload: { childTypeIds: [type("Task"), type("Story")] }
+        })
+        const blocked = yield* client.tasks
+          .create({
+            params: { boardId: board.id },
+            payload: { title: "New bug", typeId: type("Bug"), parentId: epic.id }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(blocked._tag, "ValidationError")
+        const moveIn = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Loose", typeId: type("Bug") }
+        })
+        const parented = yield* client.tasks
+          .update({ params: { taskId: moveIn.id }, payload: { parentId: epic.id } })
+          .pipe(Effect.flip)
+        assert.strictEqual(parented._tag, "ValidationError")
+        // The bug already under the epic stays, and can still be edited.
+        const renamed = yield* client.tasks.update({
+          params: { taskId: existing.id },
+          payload: { title: "Old bug, renamed" }
+        })
+        assert.strictEqual(renamed.parent?.id, epic.id)
+        // Turning a Task under the epic into a Bug is a new placement too.
+        const task = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Task", parentId: epic.id }
+        })
+        const retype = yield* client.tasks
+          .update({ params: { taskId: task.id }, payload: { typeId: type("Bug") } })
+          .pipe(Effect.flip)
+        assert.strictEqual(retype._tag, "ValidationError")
+      })
+    )
+
+    it.effect("a type without subtask arrows can't get subtasks; defaults follow the arrows", () =>
+      Effect.gen(function* () {
+        const { client, board, type } = yield* ownerWithBoard
+        const spike = yield* client.taskTypes.create({
+          params: { boardId: board.id },
+          payload: { name: "Spike", level: "standard", icon: "spike", color: "yellow" }
+        })
+        // New types fit in like the others: epics can contain them, they can contain subtasks.
+        assert.deepStrictEqual(spike.childTypeIds, [type("Subtask")])
+        yield* client.taskTypes.setChildren({
+          params: { boardId: board.id, typeId: spike.id },
+          payload: { childTypeIds: [] }
+        })
+        const research = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Try the API", typeId: spike.id }
+        })
+        const step = yield* client.tasks
+          .create({
+            params: { boardId: board.id },
+            payload: { title: "Read docs", parentId: research.id }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(step._tag, "ValidationError")
+
+        // With a second subtask type that only Bugs can hold, a Bug's default subtask is it.
+        const check = yield* client.taskTypes.create({
+          params: { boardId: board.id },
+          payload: { name: "Check", level: "subtask", icon: "question", color: "blue" }
+        })
+        for (const name of ["Task", "Story"]) {
+          yield* client.taskTypes.setChildren({
+            params: { boardId: board.id, typeId: type(name) },
+            payload: { childTypeIds: [type("Subtask")] }
+          })
+        }
+        yield* client.taskTypes.setChildren({
+          params: { boardId: board.id, typeId: type("Bug") },
+          payload: { childTypeIds: [check.id] }
+        })
+        const bug = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Crash", typeId: type("Bug") }
+        })
+        const child = yield* client.tasks.create({
+          params: { boardId: board.id },
+          payload: { title: "Verify", parentId: bug.id }
+        })
+        assert.strictEqual(child.typeId, check.id)
+      })
+    )
+
+    it.effect("arrows only join neighbouring levels on the same board", () =>
+      Effect.gen(function* () {
+        const { client, board, type } = yield* ownerWithBoard
+        const skip = yield* client.taskTypes
+          .setChildren({
+            params: { boardId: board.id, typeId: type("Epic") },
+            payload: { childTypeIds: [type("Subtask")] }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(skip._tag, "ValidationError")
+        const fromSubtask = yield* client.taskTypes
+          .setChildren({
+            params: { boardId: board.id, typeId: type("Subtask") },
+            payload: { childTypeIds: [type("Task")] }
+          })
+          .pipe(Effect.flip)
+        assert.strictEqual(fromSubtask._tag, "ValidationError")
+      })
+    )
+  })
+
   describe("labels", () => {
     it.effect("editors can create labels; only board:update can change them", () =>
       Effect.gen(function* () {
@@ -222,7 +539,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
   describe("tasks", () => {
     it.effect("keys count up per board, starting in the first column", () =>
       Effect.gen(function* () {
-        const { client, board, status } = yield* ownerWithBoard
+        const { client, board, status, type } = yield* ownerWithBoard
         const first = yield* client.tasks.create({
           params: { boardId: board.id },
           payload: { title: "First" }
@@ -233,7 +550,9 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         })
         assert.deepStrictEqual([first.key, second.key], ["WEB-1", "WEB-2"])
         assert.strictEqual(first.statusId, status("Backlog").id)
-        assert.strictEqual(first.type, "task")
+        // Without a type, the board's first visible standard type: Task.
+        assert.strictEqual(first.typeId, type("Task"))
+        assert.strictEqual(first.level, "standard")
         assert.strictEqual(second.dueDate, "2027-01-31")
 
         const found = yield* client.tasks.getByNumber({ params: { boardId: board.id, number: 2 } })
@@ -244,14 +563,15 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
 
     it.effect("epics hold tasks and tasks hold subtasks", () =>
       Effect.gen(function* () {
-        const { client, board, status } = yield* ownerWithBoard
+        const { client, board, status, type } = yield* ownerWithBoard
         const create = (payload: Parameters<typeof client.tasks.create>[0]["payload"]) =>
           client.tasks.create({ params: { boardId: board.id }, payload })
-        const epic = yield* create({ title: "Online bookings", type: "epic" })
+        const epic = yield* create({ title: "Online bookings", typeId: type("Epic") })
         const task = yield* create({ title: "Change a booking", parentId: epic.id })
         const subtask = yield* create({ title: "Pick a new date", parentId: task.id })
-        assert.strictEqual(task.type, "task")
-        assert.strictEqual(subtask.type, "subtask")
+        assert.strictEqual(task.typeId, type("Task"))
+        assert.strictEqual(subtask.typeId, type("Subtask"))
+        assert.strictEqual(subtask.level, "subtask")
         assert.strictEqual(subtask.parent?.key, task.key)
 
         const fail = (payload: Parameters<typeof create>[0]) =>
@@ -260,10 +580,21 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
             Effect.map((e) => e._tag)
           )
         assert.strictEqual(
-          yield* fail({ title: "Epic in epic", type: "epic", parentId: epic.id }),
+          yield* fail({ title: "Epic in epic", typeId: type("Epic"), parentId: epic.id }),
           "ValidationError"
         )
-        assert.strictEqual(yield* fail({ title: "Orphan", type: "subtask" }), "ValidationError")
+        assert.strictEqual(
+          yield* fail({ title: "Orphan", typeId: type("Subtask") }),
+          "ValidationError"
+        )
+        // Any standard type can hold subtasks, e.g. a Bug.
+        const bug = yield* create({
+          title: "Crash on save",
+          typeId: type("Bug"),
+          parentId: epic.id
+        })
+        const bugStep = yield* create({ title: "Find the cause", parentId: bug.id })
+        assert.strictEqual(bugStep.typeId, type("Subtask"))
         assert.strictEqual(yield* fail({ title: "Deep", parentId: subtask.id }), "ValidationError")
 
         // The database trigger backs the rules up, even if the service is bypassed.
@@ -279,7 +610,10 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
 
         // A task with subtasks can't become a subtask or an epic.
         const retype = yield* client.tasks
-          .update({ params: { taskId: task.id }, payload: { type: "epic", parentId: null } })
+          .update({
+            params: { taskId: task.id },
+            payload: { typeId: type("Epic"), parentId: null }
+          })
           .pipe(Effect.flip)
         assert.strictEqual(retype._tag, "ValidationError")
 
@@ -306,7 +640,12 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         })
         const epic = yield* client.tasks.create({
           params: { boardId: other.id },
-          payload: { title: "Elsewhere", type: "epic" }
+          payload: {
+            title: "Elsewhere",
+            typeId: (yield* client.taskTypes.list({ params: { boardId: other.id } })).find(
+              (t) => t.level === "epic"
+            )?.id as TaskTypeId
+          }
         })
         const error = yield* client.tasks
           .create({ params: { boardId: board.id }, payload: { title: "Here", parentId: epic.id } })
@@ -369,7 +708,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
 
     it.effect("filters by assignee, label, type and text", () =>
       Effect.gen(function* () {
-        const { client, owner, board } = yield* ownerWithBoard
+        const { client, owner, board, type } = yield* ownerWithBoard
         const label = yield* client.labels.create({
           params: { boardId: board.id },
           payload: { name: "Payments", color: "pink" }
@@ -380,7 +719,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         })
         yield* client.tasks.create({
           params: { boardId: board.id },
-          payload: { title: "Big plan", type: "epic" }
+          payload: { title: "Big plan", typeId: type("Epic") }
         })
         yield* client.tasks.create({
           params: { boardId: board.id },
@@ -392,7 +731,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         assert.deepStrictEqual(yield* list({ assignee: owner.id }), ["Refund fails"])
         assert.deepStrictEqual(yield* list({ assignee: "none" }), ["Big plan", "100% done?"])
         assert.deepStrictEqual(yield* list({ label: label.id }), ["Refund fails"])
-        assert.deepStrictEqual(yield* list({ type: "epic" }), ["Big plan"])
+        assert.deepStrictEqual(yield* list({ type: type("Epic") }), ["Big plan"])
         assert.deepStrictEqual(yield* list({ q: "refund" }), ["Refund fails"])
         assert.deepStrictEqual(yield* list({ q: "web-2" }), ["Big plan"])
         // % is matched literally, not as a wildcard.
@@ -555,7 +894,7 @@ layer(TestApp, { timeout: "30 seconds" })((it) => {
         const { client, board } = setup
         const epic = yield* client.tasks.create({
           params: { boardId: board.id },
-          payload: { title: "Epic", type: "epic" }
+          payload: { title: "Epic", typeId: setup.type("Epic") }
         })
         const task = yield* client.tasks.create({
           params: { boardId: board.id },

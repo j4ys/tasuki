@@ -9,6 +9,7 @@ import { Orgs } from "./Orgs.ts"
 import { Roles } from "./Roles.ts"
 import { Labels, Statuses } from "./Statuses.ts"
 import { Tasks } from "./Tasks.ts"
+import { TaskTypes } from "./TaskTypes.ts"
 
 /**
  * All domain services. Requires `SqlClient`, `Mailer`, `AuthConfig` and
@@ -22,6 +23,7 @@ export const ServicesLive = Layer.mergeAll(
   BoardMembers.layer,
   Statuses.layer,
   Labels.layer,
+  TaskTypes.layer,
   Tasks.layer
 ).pipe(
   Layer.provideMerge(Orgs.layer),

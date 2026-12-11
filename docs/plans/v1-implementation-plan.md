@@ -85,7 +85,9 @@ Tables are created by our own migration (`0002_auth`) and mapped to snake_case c
 | `boards` | id, org_id, name, key (e.g. `WEB`, unique per org), description, visibility (`private` \| `org`), default_role_id, next_task_number, archived_at |
 | `board_members` | board_id, user_id, role_id. PK (board_id, user_id) |
 | `statuses` | id, board_id, name, category (`todo` \| `in_progress` \| `done`), color, position |
-| `tasks` | id, board_id, number, type (`epic` \| `task` \| `subtask`), parent_id, title, description `jsonb`, status_id, assignee_id, reporter_id, priority, due_date, position (fractional index), created_at, updated_at, archived_at |
+| `task_types` | id, board_id, name, level (`epic` \| `standard` \| `subtask`), icon, color, position, hidden |
+| `task_type_children` | parent_type_id, child_type_id: which type may contain which (neighbouring levels only) |
+| `tasks` | id, board_id, number, type_id, level (copied from the type), parent_id, title, description `jsonb`, status_id, assignee_id, reporter_id, priority, due_date, position (fractional index), created_at, updated_at, archived_at |
 | `labels` / `task_labels` | per-board labels |
 | `task_watchers` | task_id, user_id (used for notifications) |
 | `comments` | id, task_id, author_id, body `jsonb` (Tiptap), mentions `uuid[]`, created_at, edited_at, deleted_at |
@@ -96,7 +98,9 @@ Tables are created by our own migration (`0002_auth`) and mapped to snake_case c
 ### Rules
 
 - Task keys (`WEB-42`) come from `boards.next_task_number`, incremented inside the task-insert transaction with `UPDATE … RETURNING`.
-- Hierarchy depth: an epic contains tasks, and a task contains subtasks. All items stay within one board. The service layer enforces this and a trigger backs it up.
+- Hierarchy depth: an epic contains standard tasks, and a standard task contains subtasks. All items stay within one board. The service layer enforces this and a trigger backs it up.
+- Task types are per board and configurable (board settings › Types, needs `board:manage_types`). Each type sits at one of the three levels, which never changes. New boards start with Epic, Task, Story, Bug and Subtask. The first visible type of a level is the default for new tasks; hidden types can't be picked but tasks keep them; each level keeps a visible type; deleting a type in use moves its tasks to another type of the same level.
+- Which type may contain which is configurable too (board settings › Hierarchy, a diagram: drag to allow, click an arrow to remove). Arrows only join neighbouring levels. Boards start with every neighbouring pair allowed, and a new type is connected to all types at the levels next to it. The service enforces the arrows whenever a parent or type changes; removing one leaves existing tasks where they are.
 - Each board must keep at least one status per category. Deleting a status requires choosing a status to move its tasks to.
 - Card ordering uses fractional indexing (`position text COLLATE "C"`, since keys compare byte-wise), so a move updates one row. The client says where a card goes (column, and the card it goes after or before) and the server computes the key.
 - New boards start with the columns Backlog, Ready (to do), In progress, In review (in progress) and Done.

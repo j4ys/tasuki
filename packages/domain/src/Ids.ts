@@ -23,3 +23,6 @@ export type LabelId = typeof LabelId.Type
 
 export const TaskId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TaskId"))
 export type TaskId = typeof TaskId.Type
+
+export const TaskTypeId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TaskTypeId"))
+export type TaskTypeId = typeof TaskTypeId.Type
