@@ -57,7 +57,7 @@ function ForgotPassword() {
                   />
                 </Field>
                 <FieldError>{error}</FieldError>
-                <Button type="submit" className="self-start" disabled={state === "sending"}>
+                <Button type="submit" className="self-start" loading={state === "sending"}>
                   {state === "sending" ? "Sending…" : "Email me a reset link"}
                 </Button>
               </FieldGroup>

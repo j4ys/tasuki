@@ -327,7 +327,8 @@ function RolesSettings() {
               Discard
             </Button>
             <Button
-              disabled={save.isPending || current.name.trim() === ""}
+              disabled={current.name.trim() === ""}
+              loading={save.isPending}
               onClick={() => save.mutate(current)}
             >
               {save.isPending
@@ -436,7 +437,7 @@ function DeleteRoleDialog({
         <FieldError>{remove.isError && errorMessage(remove.error)}</FieldError>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button variant="destructive" loading={remove.isPending} onClick={() => remove.mutate()}>
             {remove.isPending ? "Deleting…" : "Delete role"}
           </Button>
         </AlertDialogFooter>

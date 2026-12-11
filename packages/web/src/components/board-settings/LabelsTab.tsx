@@ -145,8 +145,13 @@ export function LabelsTab({ board }: { readonly board: Board }) {
             onChange={(e) => setName(e.target.value)}
             className="max-w-60"
           />
-          <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>
-            Add label
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!name.trim()}
+            loading={create.isPending}
+          >
+            {create.isPending ? "Adding…" : "Add label"}
           </Button>
         </form>
       )}
@@ -166,10 +171,10 @@ export function LabelsTab({ board }: { readonly board: Board }) {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={remove.isPending}
+              loading={remove.isPending}
               onClick={() => deleting && remove.mutate(deleting.id)}
             >
-              Delete label
+              {remove.isPending ? "Deleting…" : "Delete label"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

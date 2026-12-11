@@ -69,7 +69,14 @@ export function useTaskActions(board: Board) {
   const remove = useMutation({
     mutationFn: (taskId: TaskId) =>
       callApi((client) => client.tasks.delete({ params: { taskId } })),
-    onSuccess: refresh
+    onSuccess: async () => {
+      // Mark cached task details stale without refetching the deleted task itself (which would 404).
+      await queryClient.invalidateQueries({
+        queryKey: ["boards", board.id, "tasks", "number"],
+        refetchType: "none"
+      })
+      await queryClient.invalidateQueries({ queryKey: listKey })
+    }
   })
 
   return { create, update, move, remove }

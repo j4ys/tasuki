@@ -43,3 +43,36 @@
   padding-left: 0.8em;
   color: var(--muted-foreground);
 }
+
+/* Subtle task-type color tint for kanban cards and list rows (`--type-dot` set per type). */
+.task-card-tinted {
+  background-color: color-mix(in srgb, var(--type-dot) 7%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--type-dot) 22%, var(--border));
+}
+.task-card-tinted:hover {
+  background-color: color-mix(in srgb, var(--type-dot) 12%, var(--accent));
+  border-color: color-mix(in srgb, var(--type-dot) 34%, var(--input));
+}
+.task-card-tinted[data-selected="true"] {
+  background-color: var(--selected);
+  border-color: var(--primary);
+}
+
+.task-row-tinted {
+  background-color: color-mix(in srgb, var(--type-dot) 5%, transparent);
+  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--type-dot) 65%, transparent);
+}
+.task-row-tinted:hover {
+  background-color: color-mix(in srgb, var(--type-dot) 11%, var(--accent));
+}
+.task-row-tinted[data-selected="true"] {
+  background-color: var(--selected);
+}
+
+.task-detail-tinted {
+  background-color: color-mix(in srgb, var(--type-dot) 4%, var(--detail-surface, var(--card)));
+}
+.task-detail-header-tinted {
+  background-color: color-mix(in srgb, var(--type-dot) 8%, transparent);
+  border-color: color-mix(in srgb, var(--type-dot) 22%, var(--border));
+}

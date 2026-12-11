@@ -67,24 +67,51 @@ const lucideTypes: Partial<Record<TaskTypeIconName, LucideIcon>> = {
 /** A task type's icon in its color, labelled with its name. */
 export function TaskTypeIcon({
   type,
-  className = "size-3.5"
+  className = "size-3.5",
+  decorative = false
 }: {
   readonly type: Pick<TaskType, "name" | "icon" | "color"> | undefined
   readonly className?: string
+  readonly decorative?: boolean
 }) {
   if (!type) return null
   const color = colorStyles[type.color].fg
   const drawn = drawnTypes[type.icon]
   const Lucide = lucideTypes[type.icon]
   if (Lucide && !drawn) {
-    return (
+    return decorative ? (
       <Lucide
-        role="img"
-        aria-label={type.name}
+        aria-hidden="true"
         color={color}
         strokeWidth={2}
         className={`shrink-0 ${className}`}
       />
+    ) : (
+      <span title={type.name} className="inline-flex shrink-0 items-center">
+        <Lucide
+          role="img"
+          aria-label={type.name}
+          color={color}
+          strokeWidth={2}
+          className={`shrink-0 ${className}`}
+        />
+      </span>
+    )
+  }
+  if (decorative) {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={`shrink-0 ${className}`}
+      >
+        <path d={drawn ?? ""} />
+      </svg>
     )
   }
   return (
@@ -102,6 +129,31 @@ export function TaskTypeIcon({
       <title>{type.name}</title>
       <path d={drawn ?? ""} />
     </svg>
+  )
+}
+
+/** A task type's icon and name as a compact tinted badge. */
+export function TaskTypeBadge({
+  type,
+  className = ""
+}: {
+  readonly type: Pick<TaskType, "name" | "icon" | "color"> | undefined
+  readonly className?: string
+}) {
+  if (!type) return null
+  const { fg, bg, dot } = colorStyles[type.color]
+  return (
+    <span
+      className={`inline-flex h-5 max-w-28 shrink-0 items-center gap-1 rounded-full px-1.5 text-[11px] leading-none font-medium ${className}`}
+      style={{
+        color: fg,
+        backgroundColor: bg,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${dot} 28%, transparent)`
+      }}
+    >
+      <TaskTypeIcon type={type} className="size-3" decorative />
+      <span className="truncate">{type.name}</span>
+    </span>
   )
 }
 

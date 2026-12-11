@@ -111,7 +111,8 @@ function GeneralSettings() {
                 <Button
                   type="submit"
                   className="self-start"
-                  disabled={update.isPending || (name.trim() === org.name && slug === org.slug)}
+                  disabled={name.trim() === org.name && slug === org.slug}
+                  loading={update.isPending}
                 >
                   {update.isPending ? "Saving…" : "Save"}
                 </Button>
@@ -141,10 +142,11 @@ function GeneralSettings() {
               />
               <Button
                 variant="destructive"
-                disabled={confirm !== org.slug || remove.isPending}
+                disabled={confirm !== org.slug}
+                loading={remove.isPending}
                 onClick={() => remove.mutate()}
               >
-                Delete
+                {remove.isPending ? "Deleting…" : "Delete"}
               </Button>
             </div>
             <FieldError>{remove.isError && errorMessage(remove.error)}</FieldError>

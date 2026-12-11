@@ -114,7 +114,7 @@ export function DescriptionEditor({
           >
             Cancel
           </Button>
-          <Button disabled={saving} onClick={save}>
+          <Button loading={saving} onClick={save}>
             {saving ? "Saving…" : "Save"}
           </Button>
         </div>

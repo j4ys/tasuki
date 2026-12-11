@@ -85,7 +85,7 @@ function InvitePage() {
                   <div className="space-y-3">
                     <p className="text-muted-foreground">Signed in as {me.data.email}.</p>
                     <div className="flex gap-2">
-                      <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
+                      <Button loading={accept.isPending} onClick={() => accept.mutate()}>
                         {accept.isPending ? "Joining…" : `Join ${preview.data.orgName}`}
                       </Button>
                       <Button variant="ghost" onClick={switchAccount}>
@@ -222,7 +222,7 @@ function SignedOutOptions({
         </Field>
         <FieldError>{error}</FieldError>
         <div className="flex gap-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" loading={pending}>
             {pending ? "Creating account…" : "Create account and join"}
           </Button>
           <Button variant="ghost" onClick={() => setCreating(false)}>

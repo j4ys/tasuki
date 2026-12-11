@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger
 } from "@tasuki/ui/components/dropdown-menu"
 import { FieldError } from "@tasuki/ui/components/field"
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@tasuki/ui/components/select"
 import {
   LinkIcon,
   Maximize2Icon,
@@ -31,10 +32,11 @@ import {
   Trash2Icon,
   XIcon
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { type CSSProperties, useEffect, useState } from "react"
 import { callApi } from "../../lib/api.ts"
 import { errorMessage } from "../../lib/errors.ts"
 import {
+  colorStyles,
   labelsQuery,
   statusesQuery,
   taskQuery,
@@ -43,7 +45,7 @@ import {
 } from "../../lib/tasks.ts"
 import { useAssignableUsers, useTaskActions } from "../../lib/useTaskActions.ts"
 import { DescriptionEditor } from "./DescriptionEditor.tsx"
-import { StatusIcon, TaskTypeIcon } from "./icons.tsx"
+import { StatusIcon, TaskTypeBadge, TaskTypeIcon } from "./icons.tsx"
 import {
   AssigneePill,
   DuePill,
@@ -187,240 +189,279 @@ function Detail({
   const pct = task.childCount === 0 ? 0 : Math.round((100 * task.childrenDone) / task.childCount)
   const childKind = task.level === "epic" ? "Tasks" : "Subtasks"
 
+  const detailStyle: CSSProperties | undefined = ownType
+    ? ({
+        "--type-dot": colorStyles[ownType.color].dot,
+        ...(variant === "page" ? { "--detail-surface": "var(--background)" } : {})
+      } as CSSProperties)
+    : undefined
+  const selectedChildType = childTypes.find((t) => t.id === chosenChildType)
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-[46px] items-center gap-1 border-b pr-3 pl-6">
-        <TaskTypeIcon type={typeMap.get(task.typeId)} />
-        <span className="mr-auto ml-1 text-xs text-muted-foreground tabular-nums">{task.key}</span>
-        {variant === "panel" && (
-          <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-            <Link
-              to="/$orgSlug/t/$taskKey"
-              params={{ orgSlug: org.slug, taskKey: task.key }}
-              aria-label="Open as a full page"
-            >
-              <Maximize2Icon />
-            </Link>
-          </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+    <div
+      style={detailStyle}
+      className={`flex min-h-0 flex-1 flex-col ${ownType ? "task-detail-tinted" : ""}`}
+    >
+      <div
+        className={`flex min-h-[46px] shrink-0 items-center border-b ${ownType ? "task-detail-header-tinted" : ""}`}
+      >
+        <div
+          className={`flex w-full items-center gap-2 pr-3 pl-6 ${variant === "page" ? "mx-auto max-w-3xl" : ""}`}
+        >
+          <span className="text-xs text-muted-foreground tabular-nums">{task.key}</span>
+          <TaskTypeBadge type={ownType} />
+          <span className="mr-auto" />
+          {variant === "panel" && (
+            <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
+              <Link
+                to="/$orgSlug/t/$taskKey"
+                params={{ orgSlug: org.slug, taskKey: task.key }}
+                aria-label="Open as a full page"
+              >
+                <Maximize2Icon />
+              </Link>
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="More actions"
+                className="text-muted-foreground"
+              >
+                <MoreHorizontalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() =>
+                  void navigator.clipboard.writeText(
+                    `${window.location.origin}/${org.slug}/t/${task.key}`
+                  )
+                }
+              >
+                <LinkIcon />
+                Copy link
+              </DropdownMenuItem>
+              {canDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                    <Trash2Icon />
+                    Delete task
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {onClose && (
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="More actions"
+              aria-label="Close task"
               className="text-muted-foreground"
+              onClick={onClose}
             >
-              <MoreHorizontalIcon />
+              <XIcon />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() =>
-                void navigator.clipboard.writeText(
-                  `${window.location.origin}/${org.slug}/t/${task.key}`
-                )
-              }
-            >
-              <LinkIcon />
-              Copy link
-            </DropdownMenuItem>
-            {canDelete && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                  <Trash2Icon />
-                  Delete task
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {onClose && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close task"
-            className="text-muted-foreground"
-            onClick={onClose}
-          >
-            <XIcon />
-          </Button>
-        )}
+          )}
+        </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-6 pt-5 pb-7">
-        <div className="flex flex-col gap-3">
-          <ParentPicker
-            level={task.level}
-            parent={task.parent}
-            candidates={parentCandidates}
-            types={typeMap}
-            disabled={!canEdit}
-            onChange={(parentId) => change({ parentId })}
-          />
-          {canEdit ? (
-            <textarea
-              aria-label="Title"
-              rows={1}
-              value={title}
-              maxLength={200}
-              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
-              onBlur={saveTitle}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault()
-                  e.currentTarget.blur()
-                }
-                if (e.key === "Escape") setTitle(task.title)
-              }}
-              className="field-sizing-content -mx-1.5 resize-none rounded-md bg-transparent px-1.5 text-xl leading-[27px] font-semibold tracking-[-0.015em] outline-none hover:bg-accent focus:bg-accent"
-            />
-          ) : (
-            <h2 className="text-xl leading-[27px] font-semibold tracking-[-0.015em]">
-              {task.title}
-            </h2>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusPill
-              statuses={statusList}
-              value={task.statusId}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={`flex flex-col gap-[22px] px-6 pt-5 pb-7 ${variant === "page" ? "mx-auto w-full max-w-3xl" : ""}`}
+        >
+          <div className="flex flex-col gap-3">
+            <ParentPicker
+              level={task.level}
+              parent={task.parent}
+              candidates={parentCandidates}
+              types={typeMap}
               disabled={!canEdit}
-              onChange={(statusId) => {
-                actions.move.mutate(
-                  { taskId: task.id, statusId },
-                  {
-                    onSuccess: () =>
-                      queryClient.invalidateQueries({
-                        queryKey: taskQuery(board.id, task.number).queryKey
-                      })
+              onChange={(parentId) => change({ parentId })}
+            />
+            {canEdit ? (
+              <textarea
+                aria-label="Title"
+                rows={1}
+                value={title}
+                maxLength={200}
+                onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
+                onBlur={saveTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    e.currentTarget.blur()
                   }
-                )
-              }}
-            />
-            <PriorityPill
-              value={task.priority}
-              disabled={!canEdit}
-              onChange={(priority) => change({ priority })}
-            />
-            <AssigneePill
-              value={task.assignee}
-              people={people}
-              disabled={!canAssign}
-              onChange={(assigneeId) => change({ assigneeId })}
-            />
-            <DuePill
-              value={task.dueDate}
-              overdueCategory={category}
-              disabled={!canEdit}
-              onChange={(dueDate) => change({ dueDate })}
-            />
-            <LabelsPill
-              value={task.labelIds}
-              labels={labels.data ?? []}
-              disabled={!canEdit}
-              canCreate={canTag}
-              onChange={(labelIds) => change({ labelIds })}
-              onCreate={createLabel}
-            />
-            <TypePill
-              types={typeList}
-              choices={typeChoices}
-              value={task.typeId}
-              disabled={!canEdit}
-              onChange={(typeId) => change({ typeId })}
-            />
-          </div>
-          <p className="text-muted-foreground">Reported by {task.reporter.name}</p>
-          <FieldError>{error && errorMessage(error)}</FieldError>
-        </div>
-
-        <DescriptionEditor
-          value={task.description}
-          editable={canEdit}
-          saving={actions.update.isPending}
-          onSave={(description) =>
-            actions.update.mutateAsync({ taskId: task.id, changes: { description } })
-          }
-        />
-
-        {task.level !== "subtask" && (task.childCount > 0 || canCreate) && (
-          <section className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <h3 className="font-semibold">{childKind}</h3>
-              {task.childCount > 0 && (
-                <>
-                  <span className="text-muted-foreground">
-                    {task.childrenDone} of {task.childCount} done
-                  </span>
-                  <span
-                    role="progressbar"
-                    aria-label={`${childKind} done`}
-                    aria-valuenow={pct}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="h-1 w-24 overflow-hidden rounded-full bg-secondary"
-                  >
-                    <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
-                  </span>
-                </>
-              )}
+                  if (e.key === "Escape") setTitle(task.title)
+                }}
+                className="field-sizing-content -mx-1.5 resize-none rounded-md bg-transparent px-1.5 text-xl leading-[27px] font-semibold tracking-[-0.015em] outline-none hover:bg-accent focus:bg-accent"
+              />
+            ) : (
+              <h2 className="text-xl leading-[27px] font-semibold tracking-[-0.015em]">
+                {task.title}
+              </h2>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill
+                statuses={statusList}
+                value={task.statusId}
+                disabled={!canEdit}
+                onChange={(statusId) => {
+                  actions.move.mutate(
+                    { taskId: task.id, statusId },
+                    {
+                      onSuccess: () =>
+                        queryClient.invalidateQueries({
+                          queryKey: taskQuery(board.id, task.number).queryKey
+                        })
+                    }
+                  )
+                }}
+              />
+              <PriorityPill
+                value={task.priority}
+                disabled={!canEdit}
+                onChange={(priority) => change({ priority })}
+              />
+              <AssigneePill
+                value={task.assignee}
+                people={people}
+                disabled={!canAssign}
+                onChange={(assigneeId) => change({ assigneeId })}
+              />
+              <DuePill
+                value={task.dueDate}
+                overdueCategory={category}
+                disabled={!canEdit}
+                onChange={(dueDate) => change({ dueDate })}
+              />
+              <LabelsPill
+                value={task.labelIds}
+                labels={labels.data ?? []}
+                disabled={!canEdit}
+                canCreate={canTag}
+                onChange={(labelIds) => change({ labelIds })}
+                onCreate={createLabel}
+              />
+              <TypePill
+                types={typeList}
+                choices={typeChoices}
+                value={task.typeId}
+                disabled={!canEdit}
+                onChange={(typeId) => change({ typeId })}
+              />
             </div>
-            <div className="overflow-hidden rounded-lg border empty:hidden">
-              {task.children.map((child) => {
-                const status = statusList.find((s) => s.id === child.statusId)
-                return (
-                  <button
-                    key={child.id}
-                    type="button"
-                    onClick={() => onOpenTask(child.key)}
-                    className="flex h-9 w-full items-center gap-2.5 border-t px-3 text-left first:border-t-0 hover:bg-accent"
-                  >
-                    {status && <StatusIcon color={status.color} category={status.category} />}
-                    <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                      {child.key}
+            <p className="text-muted-foreground">Reported by {task.reporter.name}</p>
+            <FieldError>{error && errorMessage(error)}</FieldError>
+          </div>
+
+          <DescriptionEditor
+            value={task.description}
+            editable={canEdit}
+            saving={actions.update.isPending}
+            onSave={(description) =>
+              actions.update.mutateAsync({ taskId: task.id, changes: { description } })
+            }
+          />
+
+          {task.level !== "subtask" && (task.childCount > 0 || canCreate) && (
+            <section className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <h3 className="font-semibold">{childKind}</h3>
+                {task.childCount > 0 && (
+                  <>
+                    <span className="text-muted-foreground">
+                      {task.childrenDone} of {task.childCount} done
                     </span>
                     <span
-                      className={`truncate ${status?.category === "done" ? "text-muted-foreground line-through" : ""}`}
+                      role="progressbar"
+                      aria-label={`${childKind} done`}
+                      aria-valuenow={pct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="h-1 w-24 overflow-hidden rounded-full bg-secondary"
                     >
-                      {child.title}
+                      <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
                     </span>
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      {status?.name}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {canCreate && childTypes.length > 0 && (
-              <label className="flex h-8 items-center gap-2 rounded-md border border-dashed border-input px-2.5 text-muted-foreground focus-within:border-ring">
-                <PlusIcon className="size-3.75" />
-                {childTypes.length > 1 && (
-                  <select
-                    aria-label="Type of the new child"
-                    value={chosenChildType}
-                    onChange={(e) => setChildTypeId(e.target.value as TaskTypeId)}
-                    className="bg-transparent text-foreground outline-none"
-                  >
-                    {childTypes.map((t) => (
-                      <option key={t.id} value={t.id} className="bg-popover">
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+                  </>
                 )}
-                <input
-                  aria-label={`Add ${task.level === "epic" ? "a task" : "a subtask"}`}
-                  placeholder={`Add ${task.level === "epic" ? "a task" : "a subtask"}, then Enter`}
-                  value={childTitle}
-                  onChange={(e) => setChildTitle(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && void addChild()}
-                  className="flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
-                />
-              </label>
-            )}
-          </section>
-        )}
+              </div>
+              <div className="overflow-hidden rounded-lg border empty:hidden">
+                {task.children.map((child) => {
+                  const status = statusList.find((s) => s.id === child.statusId)
+                  const childType = typeMap.get(child.typeId)
+                  const childStyle: CSSProperties | undefined = childType
+                    ? ({ "--type-dot": colorStyles[childType.color].dot } as CSSProperties)
+                    : undefined
+                  return (
+                    <button
+                      key={child.id}
+                      type="button"
+                      style={childStyle}
+                      onClick={() => onOpenTask(child.key)}
+                      className={`flex h-9 w-full items-center gap-2 border-t px-3 text-left transition-colors first:border-t-0 ${
+                        childType ? "task-row-tinted" : "hover:bg-accent"
+                      }`}
+                    >
+                      {status && <StatusIcon color={status.color} category={status.category} />}
+                      <TaskTypeIcon type={childType} />
+                      <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                        {child.key}
+                      </span>
+                      <span
+                        className={`truncate ${status?.category === "done" ? "text-muted-foreground line-through" : ""}`}
+                      >
+                        {child.title}
+                      </span>
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                        {status?.name}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              {canCreate && childTypes.length > 0 && (
+                <div className="flex h-8.5 items-center gap-2 rounded-md border border-dashed border-input px-2.5 text-muted-foreground focus-within:border-ring">
+                  <PlusIcon className="size-3.75 shrink-0" />
+                  {childTypes.length > 1 && chosenChildType && (
+                    <Select
+                      value={chosenChildType}
+                      onValueChange={(value) => setChildTypeId(value as TaskTypeId)}
+                    >
+                      <SelectTrigger
+                        aria-label="Type of the new child"
+                        size="sm"
+                        className="h-6 w-auto gap-1.5 rounded-full border-border bg-secondary/60 px-2 text-xs text-foreground shadow-none data-[size=sm]:h-6"
+                      >
+                        <TaskTypeIcon type={selectedChildType} className="size-3" decorative />
+                        <span>{selectedChildType?.name}</span>
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="start">
+                        {childTypes.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            <TaskTypeIcon type={t} decorative />
+                            {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <input
+                    aria-label={`Add ${task.level === "epic" ? "a task" : "a subtask"}`}
+                    placeholder={`Add ${task.level === "epic" ? "a task" : "a subtask"}, then Enter`}
+                    value={childTitle}
+                    onChange={(e) => setChildTitle(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && void addChild()}
+                    className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+                  />
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </div>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
@@ -434,22 +475,24 @@ function Detail({
                   ? "Its tasks stay on the board, no longer part of an epic. This can't be undone."
                   : "This can't be undone."}
             </AlertDialogDescription>
+            <FieldError>{actions.remove.isError && errorMessage(actions.remove.error)}</FieldError>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <Button
               variant="destructive"
-              disabled={actions.remove.isPending}
-              onClick={() =>
-                actions.remove.mutate(task.id, {
-                  onSuccess: () => {
-                    setConfirmDelete(false)
-                    onDeleted()
-                  }
-                })
-              }
+              loading={actions.remove.isPending}
+              onClick={async () => {
+                try {
+                  await actions.remove.mutateAsync(task.id)
+                  setConfirmDelete(false)
+                  onDeleted()
+                } catch {
+                  // Error is surfaced inside the dialog via `actions.remove.error`.
+                }
+              }}
             >
-              Delete task
+              {actions.remove.isPending ? "Deleting…" : "Delete task"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
