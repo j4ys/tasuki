@@ -1,13 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
-import type { StatusId, TaskId, TaskTypeId } from "@tasuki/domain/Ids"
+import type { AttachmentId, StatusId, TaskId, TaskTypeId } from "@tasuki/domain/Ids"
 import type { Color } from "@tasuki/domain/Statuses"
+import type { CreateTask } from "@tasuki/domain/Tasks"
 import { Button } from "@tasuki/ui/components/button"
 import { FieldError } from "@tasuki/ui/components/field"
 import { ChevronRightIcon, SquareKanbanIcon } from "lucide-react"
-import { CreateTaskForm } from "../../../../../components/tasks/CreateTaskForm.tsx"
+import { useState } from "react"
+import { resolvePendingImagesInDoc } from "../../../../../components/tasks/attachmentImageExtension.tsx"
+import {
+  CreateTaskForm,
+  type PendingAttachment
+} from "../../../../../components/tasks/CreateTaskForm.tsx"
 import { callApi } from "../../../../../lib/api.ts"
 import { meQuery } from "../../../../../lib/auth.ts"
+import { attachmentsQuery, uploadTaskAttachment } from "../../../../../lib/collaboration.ts"
 import { errorMessage } from "../../../../../lib/errors.ts"
 import { labelsQuery, statusesQuery, tasksQuery, taskTypesQuery } from "../../../../../lib/tasks.ts"
 import { useAssignableUsers, useTaskActions } from "../../../../../lib/useTaskActions.ts"
@@ -49,6 +56,8 @@ function NewTaskPage() {
   const taskTypes = useQuery(taskTypesQuery(board.id))
   const people = useAssignableUsers(org, board)
   const actions = useTaskActions(board)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
 
   const canCreate = board.permissions.includes("task:create")
 
@@ -110,6 +119,43 @@ function NewTaskPage() {
     return created
   }
 
+  const handleSubmit = async (
+    input: CreateTask,
+    pendingFiles: ReadonlyArray<PendingAttachment>
+  ) => {
+    setUploadError(null)
+    if (pendingFiles.length === 0) {
+      return actions.create.mutateAsync(input)
+    }
+
+    // Create the task first (without temporary blob preview URLs), then upload
+    // attachments and replace any inline pending image nodes with real IDs.
+    const { description, ...withoutDescription } = input
+    const created = await actions.create.mutateAsync(withoutDescription)
+    setUploading(true)
+    try {
+      const uploadedMap = new Map<string, { id: AttachmentId; filename: string }>()
+      for (const item of pendingFiles) {
+        const uploaded = await uploadTaskAttachment(created.id, item.file)
+        uploadedMap.set(item.id, { id: uploaded.id, filename: uploaded.filename })
+      }
+      await queryClient.invalidateQueries({ queryKey: attachmentsQuery(created.id).queryKey })
+      if (description) {
+        const resolved = resolvePendingImagesInDoc(description, uploadedMap)
+        return await actions.update.mutateAsync({
+          taskId: created.id,
+          changes: { description: resolved }
+        })
+      }
+      return created
+    } catch (err) {
+      setUploadError(errorMessage(err))
+      throw err
+    } finally {
+      setUploading(false)
+    }
+  }
+
   return (
     <CreateTaskForm
       board={board}
@@ -122,9 +168,9 @@ function NewTaskPage() {
       initialStatusId={search.status as StatusId | undefined}
       initialTypeId={search.type as TaskTypeId | undefined}
       initialParentId={search.parent as TaskId | undefined}
-      pending={actions.create.isPending}
-      error={actions.create.isError ? errorMessage(actions.create.error) : null}
-      onSubmit={(input) => actions.create.mutateAsync(input)}
+      pending={actions.create.isPending || uploading}
+      error={uploadError ?? (actions.create.isError ? errorMessage(actions.create.error) : null)}
+      onSubmit={handleSubmit}
       onCreateLabel={createLabel}
       onCancel={goBack}
       onCreated={(task) =>

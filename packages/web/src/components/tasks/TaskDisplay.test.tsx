@@ -10,6 +10,7 @@ import { TaskType } from "@tasuki/domain/TaskTypes"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import * as api from "../../lib/api.ts"
+import { attachmentsQuery, commentsQuery } from "../../lib/collaboration.ts"
 import {
   colorStyles,
   labelsQuery,
@@ -186,7 +187,9 @@ describe("TaskDetailView", () => {
       reporter,
       parent: null,
       children: [storyChild],
-      canEdit: true
+      canEdit: true,
+      watching: true,
+      watcherCount: 1
     })
     const org = new MyOrg({
       id: orgId,
@@ -218,6 +221,8 @@ describe("TaskDetailView", () => {
     queryClient.setQueryData(tasksQuery(boardId).queryKey, [storyChild])
     queryClient.setQueryData(taskTypesQuery(boardId).queryKey, [epicType, taskType, bugType])
     queryClient.setQueryData(["orgs", orgId, "members"], [])
+    queryClient.setQueryData(commentsQuery(detail.id).queryKey, [])
+    queryClient.setQueryData(attachmentsQuery(detail.id).queryKey, [])
 
     const { container } = render(
       <QueryClientProvider client={queryClient}>
@@ -276,7 +281,9 @@ describe("TaskDetailView", () => {
       reporter,
       parent: null,
       children: [],
-      canEdit: true
+      canEdit: true,
+      watching: true,
+      watcherCount: 1
     })
     const org = new MyOrg({
       id: orgId,
@@ -324,6 +331,8 @@ describe("TaskDetailView", () => {
     queryClient.setQueryData(tasksQuery(boardId).queryKey, [])
     queryClient.setQueryData(taskTypesQuery(boardId).queryKey, [taskType, bugType])
     queryClient.setQueryData(["orgs", orgId, "members"], [])
+    queryClient.setQueryData(commentsQuery(detail.id).queryKey, [])
+    queryClient.setQueryData(attachmentsQuery(detail.id).queryKey, [])
 
     const onDeleted = vi.fn()
     try {

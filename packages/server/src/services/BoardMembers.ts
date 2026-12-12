@@ -8,6 +8,7 @@ import { SqlClient } from "effect/sql"
 import { isUniqueViolation } from "../Database.ts"
 import { Audit } from "./Audit.ts"
 import { Authz } from "./Authz.ts"
+import { Notifications } from "./Notifications.ts"
 import { Roles } from "./Roles.ts"
 
 interface BoardMemberRow {
@@ -56,6 +57,7 @@ export class BoardMembers extends Context.Service<
       const authz = yield* Authz
       const roles = yield* Roles
       const audit = yield* Audit
+      const notifications = yield* Notifications
 
       const query = (boardId: BoardId, userId?: UserId) =>
         sql<BoardMemberRow>`
@@ -124,6 +126,29 @@ export class BoardMembers extends Context.Service<
                 action: "board_member.added",
                 diff: { role: role.name }
               })
+              const [ctx] = yield* sql<{ orgSlug: string; boardKey: string; boardName: string }>`
+                SELECT o.slug AS org_slug, b.key AS board_key, b.name AS board_name
+                FROM boards b JOIN organizations o ON o.id = b.org_id
+                WHERE b.id = ${boardId}
+              `
+              if (ctx) {
+                yield* notifications.notify([
+                  {
+                    userId: input.userId,
+                    orgId: access.orgId,
+                    kind: "board_added",
+                    entityType: "board",
+                    entityId: boardId,
+                    actorId: access.userId,
+                    payload: {
+                      orgSlug: ctx.orgSlug,
+                      boardKey: ctx.boardKey,
+                      boardName: ctx.boardName,
+                      roleName: role.name
+                    }
+                  }
+                ])
+              }
             })
           )
           .pipe(

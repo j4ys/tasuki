@@ -15,9 +15,11 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedOrgSlugRouteImport } from './routes/_authed/$orgSlug'
+import { Route as AuthedNotificationsRouteImport } from './routes/_authed/notifications'
 import { Route as AuthedOnboardingRouteImport } from './routes/_authed/onboarding'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthedOrgSlugIndexRouteImport } from './routes/_authed/$orgSlug/index'
+import { Route as AuthedOrgSlugNotificationsRouteImport } from './routes/_authed/$orgSlug/notifications'
 import { Route as AuthedOrgSlugSettingsRouteImport } from './routes/_authed/$orgSlug/settings'
 import { Route as AuthedOrgSlugBBoardKeyRouteImport } from './routes/_authed/$orgSlug/b/$boardKey'
 import { Route as AuthedOrgSlugSettingsIndexRouteImport } from './routes/_authed/$orgSlug/settings/index'
@@ -59,6 +61,11 @@ const AuthedOrgSlugRoute = AuthedOrgSlugRouteImport.update({
   path: '/$orgSlug',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedNotificationsRoute = AuthedNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedOnboardingRoute = AuthedOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -74,6 +81,12 @@ const AuthedOrgSlugIndexRoute = AuthedOrgSlugIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedOrgSlugRoute,
 } as any)
+const AuthedOrgSlugNotificationsRoute =
+  AuthedOrgSlugNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthedOrgSlugRoute,
+  } as any)
 const AuthedOrgSlugSettingsRoute = AuthedOrgSlugSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -144,8 +157,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/$orgSlug': typeof AuthedOrgSlugRouteWithChildren
+  '/notifications': typeof AuthedNotificationsRoute
   '/onboarding': typeof AuthedOnboardingRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/$orgSlug/notifications': typeof AuthedOrgSlugNotificationsRoute
   '/$orgSlug/settings': typeof AuthedOrgSlugSettingsRouteWithChildren
   '/$orgSlug/': typeof AuthedOrgSlugIndexRoute
   '/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyRouteWithChildren
@@ -163,9 +178,11 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/notifications': typeof AuthedNotificationsRoute
   '/onboarding': typeof AuthedOnboardingRoute
   '/invite/$token': typeof InviteTokenRoute
   '/': typeof AuthedIndexRoute
+  '/$orgSlug/notifications': typeof AuthedOrgSlugNotificationsRoute
   '/$orgSlug': typeof AuthedOrgSlugIndexRoute
   '/$orgSlug/settings/general': typeof AuthedOrgSlugSettingsGeneralRoute
   '/$orgSlug/settings/invitations': typeof AuthedOrgSlugSettingsInvitationsRoute
@@ -184,9 +201,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authed/$orgSlug': typeof AuthedOrgSlugRouteWithChildren
+  '/_authed/notifications': typeof AuthedNotificationsRoute
   '/_authed/onboarding': typeof AuthedOnboardingRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/$orgSlug/notifications': typeof AuthedOrgSlugNotificationsRoute
   '/_authed/$orgSlug/settings': typeof AuthedOrgSlugSettingsRouteWithChildren
   '/_authed/$orgSlug/': typeof AuthedOrgSlugIndexRoute
   '/_authed/$orgSlug/b/$boardKey': typeof AuthedOrgSlugBBoardKeyRouteWithChildren
@@ -208,8 +227,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/$orgSlug'
+    | '/notifications'
     | '/onboarding'
     | '/invite/$token'
+    | '/$orgSlug/notifications'
     | '/$orgSlug/settings'
     | '/$orgSlug/'
     | '/$orgSlug/b/$boardKey'
@@ -227,9 +248,11 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/notifications'
     | '/onboarding'
     | '/invite/$token'
     | '/'
+    | '/$orgSlug/notifications'
     | '/$orgSlug'
     | '/$orgSlug/settings/general'
     | '/$orgSlug/settings/invitations'
@@ -247,9 +270,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/_authed/$orgSlug'
+    | '/_authed/notifications'
     | '/_authed/onboarding'
     | '/invite/$token'
     | '/_authed/'
+    | '/_authed/$orgSlug/notifications'
     | '/_authed/$orgSlug/settings'
     | '/_authed/$orgSlug/'
     | '/_authed/$orgSlug/b/$boardKey'
@@ -316,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrgSlugRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/notifications': {
+      id: '/_authed/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthedNotificationsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/onboarding': {
       id: '/_authed/onboarding'
       path: '/onboarding'
@@ -335,6 +367,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/$orgSlug/'
       preLoaderRoute: typeof AuthedOrgSlugIndexRouteImport
+      parentRoute: typeof AuthedOrgSlugRoute
+    }
+    '/_authed/$orgSlug/notifications': {
+      id: '/_authed/$orgSlug/notifications'
+      path: '/notifications'
+      fullPath: '/$orgSlug/notifications'
+      preLoaderRoute: typeof AuthedOrgSlugNotificationsRouteImport
       parentRoute: typeof AuthedOrgSlugRoute
     }
     '/_authed/$orgSlug/settings': {
@@ -457,6 +496,7 @@ const AuthedOrgSlugBBoardKeyRouteWithChildren =
   )
 
 interface AuthedOrgSlugRouteChildren {
+  AuthedOrgSlugNotificationsRoute: typeof AuthedOrgSlugNotificationsRoute
   AuthedOrgSlugSettingsRoute: typeof AuthedOrgSlugSettingsRouteWithChildren
   AuthedOrgSlugIndexRoute: typeof AuthedOrgSlugIndexRoute
   AuthedOrgSlugBBoardKeyRoute: typeof AuthedOrgSlugBBoardKeyRouteWithChildren
@@ -464,6 +504,7 @@ interface AuthedOrgSlugRouteChildren {
 }
 
 const AuthedOrgSlugRouteChildren: AuthedOrgSlugRouteChildren = {
+  AuthedOrgSlugNotificationsRoute: AuthedOrgSlugNotificationsRoute,
   AuthedOrgSlugSettingsRoute: AuthedOrgSlugSettingsRouteWithChildren,
   AuthedOrgSlugIndexRoute: AuthedOrgSlugIndexRoute,
   AuthedOrgSlugBBoardKeyRoute: AuthedOrgSlugBBoardKeyRouteWithChildren,
@@ -476,12 +517,14 @@ const AuthedOrgSlugRouteWithChildren = AuthedOrgSlugRoute._addFileChildren(
 
 interface AuthedRouteChildren {
   AuthedOrgSlugRoute: typeof AuthedOrgSlugRouteWithChildren
+  AuthedNotificationsRoute: typeof AuthedNotificationsRoute
   AuthedOnboardingRoute: typeof AuthedOnboardingRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedOrgSlugRoute: AuthedOrgSlugRouteWithChildren,
+  AuthedNotificationsRoute: AuthedNotificationsRoute,
   AuthedOnboardingRoute: AuthedOnboardingRoute,
   AuthedIndexRoute: AuthedIndexRoute,
 }

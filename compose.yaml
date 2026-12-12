@@ -8,8 +8,8 @@ name: tasuki
 # names, and bind mounts carry `z` so they work on SELinux hosts (Docker
 # ignores it elsewhere).
 #
-# Local S3 storage for attachments is added in Phase 5. MinIO's images were
-# removed from Docker Hub in 2026, so a different S3-compatible server will be used.
+# Local S3 storage for attachments uses SeaweedFS (MinIO's images were removed
+# from Docker Hub in 2026). Both SeaweedFS and Cloudflare R2 share the S3 API.
 
 services:
   postgres:
@@ -52,6 +52,25 @@ services:
       - "1025:1025" # SMTP
       - "8025:8025" # Web UI
 
+  # Local S3-compatible object storage for task attachments (R2 in production).
+  s3:
+    image: docker.io/chrislusf/seaweedfs:latest
+    command:
+      - server
+      - -dir=/data
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -s3.allowEmptyFolder
+      - -s3.allowedOrigins=*
+      - -ip.bind=0.0.0.0
+    ports:
+      - "8333:8333"
+    volumes:
+      - s3-data:/data
+      - ./containers/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro,z
+
 volumes:
   postgres-data:
   pgadmin-data:
+  s3-data:

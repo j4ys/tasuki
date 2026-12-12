@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { Board } from "@tasuki/domain/Boards"
 import type { TaskTypeId } from "@tasuki/domain/Ids"
@@ -25,6 +25,8 @@ import {
 import { FieldError } from "@tasuki/ui/components/field"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@tasuki/ui/components/select"
 import {
+  BellIcon,
+  BellOffIcon,
   LinkIcon,
   Maximize2Icon,
   MoreHorizontalIcon,
@@ -34,6 +36,7 @@ import {
 } from "lucide-react"
 import { type CSSProperties, useEffect, useState } from "react"
 import { callApi } from "../../lib/api.ts"
+import { attachmentsQuery, uploadTaskAttachment } from "../../lib/collaboration.ts"
 import { errorMessage } from "../../lib/errors.ts"
 import {
   colorStyles,
@@ -44,6 +47,8 @@ import {
   taskTypesQuery
 } from "../../lib/tasks.ts"
 import { useAssignableUsers, useTaskActions } from "../../lib/useTaskActions.ts"
+import { AttachmentSection } from "./AttachmentSection.tsx"
+import { CommentSection } from "./CommentSection.tsx"
 import { DescriptionEditor } from "./DescriptionEditor.tsx"
 import { StatusIcon, TaskTypeBadge, TaskTypeIcon } from "./icons.tsx"
 import {
@@ -132,6 +137,21 @@ function Detail({
   const typeMap = new Map(typeList.map((t) => [t.id as string, t]))
   const people = useAssignableUsers(org, board)
   const actions = useTaskActions(board)
+  const toggleWatch = useMutation({
+    mutationFn: (watch: boolean) =>
+      callApi((client) =>
+        watch
+          ? client.tasks.watch({ params: { taskId: task.id } })
+          : client.tasks.unwatch({ params: { taskId: task.id } })
+      ),
+    onSuccess: (next) => {
+      queryClient.setQueryData<TaskDetail>(taskQuery(board.id, task.number).queryKey, (prev) =>
+        prev
+          ? ({ ...prev, watching: next.watching, watcherCount: next.watcherCount } as TaskDetail)
+          : prev
+      )
+    }
+  })
   const [title, setTitle] = useState(task.title)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [childTitle, setChildTitle] = useState("")
@@ -211,6 +231,22 @@ function Detail({
           <span className="text-xs text-muted-foreground tabular-nums">{task.key}</span>
           <TaskTypeBadge type={ownType} />
           <span className="mr-auto" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={task.watching ? "Stop watching task" : "Watch task"}
+            aria-pressed={task.watching}
+            title={task.watching ? "Watching (click to unwatch)" : "Watch for updates"}
+            loading={toggleWatch.isPending}
+            className={`h-7 gap-1 px-2 text-xs tabular-nums ${
+              task.watching ? "text-primary" : "text-muted-foreground"
+            }`}
+            onClick={() => toggleWatch.mutate(!task.watching)}
+          >
+            {!toggleWatch.isPending && (task.watching ? <BellIcon /> : <BellOffIcon />)}
+            {task.watcherCount}
+          </Button>
           {variant === "panel" && (
             <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
               <Link
@@ -365,7 +401,20 @@ function Detail({
             onSave={(description) =>
               actions.update.mutateAsync({ taskId: task.id, changes: { description } })
             }
+            onPasteImage={
+              board.permissions.includes("attachment:upload")
+                ? async (file) => {
+                    const uploaded = await uploadTaskAttachment(task.id, file)
+                    await queryClient.invalidateQueries({
+                      queryKey: attachmentsQuery(task.id).queryKey
+                    })
+                    return { attachmentId: uploaded.id, alt: uploaded.filename }
+                  }
+                : undefined
+            }
           />
+
+          <AttachmentSection board={board} taskId={task.id} />
 
           {task.level !== "subtask" && (task.childCount > 0 || canCreate) && (
             <section className="flex flex-col gap-2">
@@ -461,6 +510,8 @@ function Detail({
               )}
             </section>
           )}
+
+          <CommentSection board={board} taskId={task.id} taskNumber={task.number} people={people} />
         </div>
       </div>
 

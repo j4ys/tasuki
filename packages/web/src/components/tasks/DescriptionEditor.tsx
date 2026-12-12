@@ -2,79 +2,73 @@ import type { RichText } from "@tasuki/domain/Tasks"
 import { Button } from "@tasuki/ui/components/button"
 import { EditorContent, type JSONContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { AttachmentImageNode } from "./attachmentImageExtension.tsx"
+import { isRichTextEmpty, type PastedImageResult, RichTextEditor } from "./RichTextEditor.tsx"
 
-const extensions = [StarterKit]
-const editorProps = {
-  attributes: { class: "tiptap-content min-h-6 outline-none", "aria-label": "Description" }
+const extensions = [StarterKit, AttachmentImageNode]
+const readOnlyProps = {
+  attributes: { class: "tiptap-content outline-none", "aria-label": "Description" }
 }
 
-/** Our stored document as editor content (an empty string when there is none). */
 const toContent = (doc: RichText | null): JSONContent | string => (doc as JSONContent | null) ?? ""
 
-const isEmpty = (doc: RichText | null) =>
-  doc === null ||
-  (doc.content ?? []).every(
-    (node) =>
-      typeof node === "object" &&
-      node !== null &&
-      "type" in node &&
-      node.type === "paragraph" &&
-      !("content" in node)
-  )
-
 /**
- * A task's description: rich text shown read-only, with Edit to change it.
- * Saving an empty document clears the description.
+ * A task's description: rich text shown read-only, with Edit opening the full
+ * formatting toolbar editor (matching the New task composer). Saving an empty
+ * document clears the description.
  */
 export function DescriptionEditor({
   value,
   editable,
   saving,
-  onSave
+  onSave,
+  onPasteImage
 }: {
   readonly value: RichText | null
   readonly editable: boolean
   readonly saving: boolean
   readonly onSave: (doc: RichText | null) => Promise<unknown>
+  readonly onPasteImage?: ((file: File) => Promise<PastedImageResult>) | undefined
 }) {
   const [editing, setEditing] = useState(false)
-  // useEditor re-applies these options on every render, so `editable` must
-  // follow the state; a fixed `false` would switch editing off mid-typing.
-  const editor = useEditor({
+  const draftRef = useRef<RichText | null>(value)
+  const savingRef = useRef(false)
+
+  const readOnlyEditor = useEditor({
     extensions,
     content: toContent(value),
-    editable: editing,
+    editable: false,
     immediatelyRender: true,
-    editorProps
+    editorProps: readOnlyProps
   })
 
-  // Follow the saved value while not editing (e.g. after someone else's change).
   useEffect(() => {
-    if (editor && !editing) editor.commands.setContent(toContent(value), { emitUpdate: false })
-  }, [editor, value, editing])
+    if (readOnlyEditor && !editing) {
+      readOnlyEditor.commands.setContent(toContent(value), { emitUpdate: false })
+    }
+  }, [readOnlyEditor, value, editing])
 
-  // Focus the editor in the same commit that shows it. The Edit button
-  // disappears in that commit, and Tiptap's own focus command waits a frame,
-  // long enough for the panel's focus trap to take focus back.
-  useLayoutEffect(() => {
-    if (!editor || !editing) return
-    editor.setEditable(true)
-    editor.view.focus()
-    editor.commands.setTextSelection(editor.state.doc.content.size)
-  }, [editor, editing])
+  const startEditing = () => {
+    draftRef.current = value
+    setEditing(true)
+  }
 
-  const startEditing = () => setEditing(true)
-  const stopEditing = () => {
-    editor?.setEditable(false)
+  const cancel = () => {
+    draftRef.current = value
     setEditing(false)
   }
 
   const save = async () => {
-    if (!editor) return
-    const doc = editor.getJSON() as RichText
-    await onSave(isEmpty(doc) ? null : doc)
-    stopEditing()
+    if (saving || savingRef.current) return
+    savingRef.current = true
+    try {
+      const next = draftRef.current
+      await onSave(isRichTextEmpty(next) ? null : next)
+      setEditing(false)
+    } finally {
+      savingRef.current = false
+    }
   }
 
   return (
@@ -92,32 +86,32 @@ export function DescriptionEditor({
           </Button>
         )}
       </div>
-      <div
-        className={
-          editing
-            ? "rounded-lg border border-input px-3 py-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
-            : ""
-        }
-      >
-        {!editing && isEmpty(value) && <p className="text-muted-foreground">No description yet.</p>}
-        {/* Always mounted and focusable (only visually hidden while empty), so Edit can focus it at once. */}
-        <EditorContent editor={editor} className={!editing && isEmpty(value) ? "sr-only" : ""} />
-      </div>
-      {editing && (
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              editor?.commands.setContent(toContent(value), { emitUpdate: false })
-              stopEditing()
+
+      {editing ? (
+        <>
+          <RichTextEditor
+            initialValue={value}
+            autoFocusOnMount
+            minHeightClass="min-h-32"
+            onChange={(doc) => {
+              draftRef.current = doc
             }}
-          >
-            Cancel
-          </Button>
-          <Button loading={saving} onClick={save}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </div>
+            onSubmitShortcut={() => void save()}
+            onPasteImage={onPasteImage}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button type="button" loading={saving} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </>
+      ) : isRichTextEmpty(value) ? (
+        <p className="text-muted-foreground">No description yet.</p>
+      ) : (
+        <EditorContent editor={readOnlyEditor} />
       )}
     </section>
   )

@@ -1,8 +1,11 @@
 import { HttpApi, OpenApi } from "effect/http-api"
+import { AttachmentsApi } from "./Attachments.ts"
 import { BoardMembersApi, BoardsApi } from "./Boards.ts"
+import { CommentsApi } from "./Comments.ts"
 import { InvitationsApi, PublicInvitationsApi } from "./Invitations.ts"
 import { MeApi } from "./Me.ts"
 import { MembersApi } from "./Members.ts"
+import { NotificationsApi } from "./Notifications.ts"
 import { OrgsApi } from "./Orgs.ts"
 import { RolesApi } from "./Roles.ts"
 import { LabelsApi, StatusesApi } from "./Statuses.ts"
@@ -28,5 +31,8 @@ export class TasukiApi extends HttpApi.make("tasuki")
   .add(LabelsApi)
   .add(TaskTypesApi)
   .add(TasksApi)
+  .add(CommentsApi)
+  .add(AttachmentsApi)
+  .add(NotificationsApi)
   .prefix("/api")
   .annotateMerge(OpenApi.annotations({ title: "Tasuki API" })) {}

@@ -196,7 +196,9 @@ const makeCreatedDetail = (number: number, title: string) =>
     reporter: tom,
     parent: null,
     children: [],
-    canEdit: true
+    canEdit: true,
+    watching: true,
+    watcherCount: 1
   })
 
 afterEach(cleanup)
@@ -268,14 +270,17 @@ describe("<CreateTaskForm>", () => {
     fireEvent.click(submitButton)
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
-    expect(onSubmit).toHaveBeenCalledWith({
-      title: "Add vehicle to booking",
-      typeId: taskTypeId,
-      statusId: backlogId,
-      priority: "medium",
-      dueDate: "2027-01-15",
-      labelIds: [bookingsLabelId]
-    })
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        title: "Add vehicle to booking",
+        typeId: taskTypeId,
+        statusId: backlogId,
+        priority: "medium",
+        dueDate: "2027-01-15",
+        labelIds: [bookingsLabelId]
+      },
+      []
+    )
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
   })
 

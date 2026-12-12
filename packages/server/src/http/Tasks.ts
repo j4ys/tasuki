@@ -63,7 +63,9 @@ export const TasksHandlers = HttpApiBuilder.group(
       getByNumber: ({ params }) => tasks.getByNumber(params.boardId, params.number),
       update: ({ params, payload }) => tasks.update(params.taskId, payload),
       move: ({ params, payload }) => tasks.move(params.taskId, payload),
-      delete: ({ params }) => tasks.delete(params.taskId)
+      delete: ({ params }) => tasks.delete(params.taskId),
+      watch: ({ params }) => tasks.watch(params.taskId),
+      unwatch: ({ params }) => tasks.unwatch(params.taskId)
     })
   })
 )
